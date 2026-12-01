@@ -40,3 +40,7 @@ test('date parsing accepts report text and compact forms',()=>{
   assert.equal(sheet.parseDate('2026. 6. 1.'),'2026-06-01');assert.equal(sheet.parseDate('2026. 6. 1. ~ 2026. 6. 2.'),'2026-06-01');
   assert.equal(sheet.parseDate('20260601'),'2026-06-01');assert.equal(sheet.parseDate('미기록'),null);
 });
+test('담당자 text typed in the result section overrides the report staff names',()=>{
+  const row=sheet.buildRow({points:[],chemicals:[],fields:{department:'한강유역환경청',manager:'  홍길동, 김철수 ',staff:[{name:'신현준'}],complex:'반월산단',facilityCount:'12',week:'3'}});
+  assert.deepEqual([row.info[0],row.info[1],row.info[3],row.info[4],row.info[8],row.info[11]],[3,3,'한강청','홍길동, 김철수','반월산단',12]);
+});

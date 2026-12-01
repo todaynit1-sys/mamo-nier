@@ -79,11 +79,11 @@
   }
   const text=value=>String(value??'').trim();
   const intOrText=value=>{const t=text(value);return /^\d+$/.test(t)?Number(t):t;};
-  /** Build the row model. fields: week, date, department, staff[], sido, sigungu, category, complex, site, industry, facilityCount, vehicle. */
+  /** Build the row model. fields: week, date, department, manager (or staff[]), sido, sigungu, category, complex, site, industry, facilityCount, vehicle. */
   function buildRow({points,chemicals,fields}){
     const mapping=mapChemicals(chemicals),info=office(fields.department);
     const stats=mapping.columns.map(column=>column.sources.length?{...statistics(points.map(point=>pointValue(point,column.sources))),header:column.header,partial:column.partial}:{n:0,mean:null,sd:null,header:column.header,partial:false,missing:true});
-    const staff=(fields.staff||[]).map(s=>text(s.name)).filter(Boolean).join(', ');
+    const staff=fields.manager!==undefined?text(fields.manager):(fields.staff||[]).map(s=>text(s.name)).filter(Boolean).join(', ');
     const info14=[info.number,intOrText(fields.week),parseDate(fields.date),info.short,staff,text(fields.sido),text(fields.sigungu),text(fields.category),text(fields.complex),text(fields.site),text(fields.industry),intOrText(fields.facilityCount),text(fields.vehicle),null];
     return {info:info14,means:stats.map(s=>s.mean),sds:stats.map(s=>s.sd),stats,mapping,pointCount:points.length};
   }
