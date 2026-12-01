@@ -529,7 +529,7 @@
     });
   };
   byId('btnPrintReport').onclick=()=>{byId('reportFrame').contentWindow.focus();byId('reportFrame').contentWindow.print();};
-  fieldWorkspace=MamoFieldWorkspace.mount({candidateHost:candidateCard,exportHost:panelExport,getSource:()=>state.source,getData:()=>({snapshot:capture(),points:state.ofp?.points||S.points,chemicals:S.chems.slice(),units:{...S.units},site:byId('researchSite').value.trim(),source:state.source}),renderMap:async shot=>{const size=map.getSize(),svg=figureSvg(shot,true),image=await png(svg,2);return {png:image,dataUrl:await blobDataUrl(image),size:{width:size.x,height:size.y}};},download:save});
+  fieldWorkspace=MamoFieldWorkspace.mount({candidateHost:candidateCard,exportHost:panelExport,getSource:()=>state.source,getData:()=>({snapshot:capture(),points:state.ofp?.points||S.points,rawPoints:S.points,chemicals:S.chems.slice(),units:{...S.units},site:byId('researchSite').value.trim(),source:state.source}),renderMap:async shot=>{const size=map.getSize(),svg=figureSvg(shot,true),image=await png(svg,2);return {png:image,dataUrl:await blobDataUrl(image),size:{width:size.x,height:size.y}};},download:save});
   const login=byId('loginScreen');
   const access=byId('accessCode');access.inputMode='text';access.autocapitalize='off';access.spellcheck=false;access.placeholder='기관 코드를 입력하세요';
   document.querySelector('.accessLabel').textContent='기관 접속 코드';
