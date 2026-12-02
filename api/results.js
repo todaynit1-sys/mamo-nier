@@ -10,7 +10,9 @@ let pool=null,ready=null;
 function connectionString(){return process.env.DATABASE_URL_POOLED||process.env.DATABASE_URL||process.env.POSTGRES_URL||'';}
 function db(){
   if(!pool){
-    const url=connectionString();if(!url)return null;
+    const raw=connectionString();if(!raw)return null;
+    // TLS is configured explicitly below; drop sslmode so pg does not override it (and warn about alias semantics).
+    let url=raw;try{const parsed=new URL(raw);parsed.searchParams.delete('sslmode');url=parsed.toString();}catch{}
     const local=/@(localhost|127\.0\.0\.1)[:/]/.test(url);
     pool=new pg.Pool({connectionString:url,max:3,idleTimeoutMillis:10000,ssl:local?false:{rejectUnauthorized:true}});
   }
