@@ -93,7 +93,8 @@
         return data.id;
       },
       /** Show the DB features only for institutions the server enabled at login. */
-      setEnabled(on){byId('resultDbCard').hidden=!on;document.getElementById('btnSaveResultDb')?.toggleAttribute('hidden',!on);if(!on&&dialog.open)dialog.close();},
+      setEnabled(on){byId('resultDbCard').hidden=!on;if(!on&&dialog.open)dialog.close();},
+      open(){byId('btnResultDb').click();},
       reset(){rows=[];master=false;tbody.innerHTML='';status.textContent='';if(dialog.open)dialog.close();controls();}
     };
   }

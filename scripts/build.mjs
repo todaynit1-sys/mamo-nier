@@ -23,6 +23,7 @@ const ui = (await fs.readFile(path.join(root, 'src', 'research-archive.js'), 'ut
   (await fs.readFile(path.join(root, 'src', 'field-report.js'), 'utf8')) + '\n' +
   (await fs.readFile(path.join(root, 'src', 'result-sheet.js'), 'utf8')) + '\n' +
   (await fs.readFile(path.join(root, 'src', 'result-db.js'), 'utf8')) + '\n' +
+  (await fs.readFile(path.join(root, 'src', 'result-workspace.js'), 'utf8')) + '\n' +
   (await fs.readFile(path.join(root, 'src', 'field-report-workspace.js'), 'utf8')) + '\n' +
   (await fs.readFile(path.join(root, 'src', 'tracking.js'), 'utf8')) + '\n' +
   (await fs.readFile(path.join(root, 'src', 'tracking-workspace.js'), 'utf8')) + '\n' +
