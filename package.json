@@ -8,5 +8,8 @@
   },
   "devDependencies": {
     "terser": "^5.44.0"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
   }
 }
