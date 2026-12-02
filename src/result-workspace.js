@@ -8,8 +8,8 @@
   const FIELDS=[
     ['week','주차','숫자 또는 사전','text',false],['date','측정일자','2026-12-02','text',true],
     ['manager','담당자','예: 신현준, 서현정','text',false],['vehicle','비고(이동차) *','예: 수도권1','text',false],
-    ['sido','시도','예: 경기도','text',false],['sigungu','시군구','예: 시흥시','text',false],
-    ['category','측정지점(대분류)','예: 국가','text',false],['complex','측정지점(소분류) · 산단명','예: 시화','text',true],
+    ['sido','시도','예: 경기도','text',true],['sigungu','시군구','예: 시흥시','text',true],
+    ['category','측정지점(대분류)','예: 국가·일반','text',true],['complex','측정지점(소분류) · 산단명','예: 시화','text',true],
     ['site','측정지점(사업장)','','text',true],['industry','주요업종','','text',true],['facilityCount','사업장 수','숫자','text',true]
   ];
   function mount({headerAnchor,exportHost,getData,getInstitution,download,saveResult,openDb}){
@@ -23,13 +23,22 @@
       <div class="resultSheetPreview" tabindex="0" aria-label="양식1 미리보기 (가로로 스크롤)"><table id="resultSheetTable"></table></div>
       <div class="dialogFooter"><button class="btn" type="button" id="btnResultSheetDb" hidden>누적 결과 보기</button><span style="flex:1"></span><button class="btn" type="button" id="btnResultSheetCopy">행 복사</button><button class="btn" type="button" id="btnResultSheetXlsx">엑셀(.xlsx) 저장</button><button class="btn primary" type="button" id="btnResultSheetSave" hidden>누적 DB에 저장</button></div></dialog>`);
     const dialog=byId('resultSheetDialog'),status=byId('resultSheetStatus');
-    let hasData=false,dbEnabled=false,source=null,busy=false;
+    let hasData=false,dbEnabled=false,source=null,busy=false,placeIndex=null,draftNote='';
+    function index(){
+      if(placeIndex)return placeIndex;
+      try{placeIndex=MamoNameDraft.buildIndex(JSON.parse(document.getElementById('facData')?.textContent||'{}'));}catch{placeIndex=[];}
+      return placeIndex;
+    }
     const value=key=>byId('rs_'+key).value;
     function prefill(context){
       const inst=getInstitution(),staff=(inst?.staff||[]).map(s=>String(s.name||'').trim()).filter(Boolean).join(', ');
       for(const [key,, ,,perFile] of FIELDS)if(perFile)byId('rs_'+key).value='';
-      byId('rs_date').value=MamoResultSheet.parseDate(MamoFieldReport.guessDate(context.points,MamoWeather.measurementMinute))||'';
-      byId('rs_complex').value=context.site||MamoFieldReport.guessComplex(context.snapshot.meta.source?.filename)||'';
+      const filename=context.snapshot.meta.source?.filename||'',d=MamoNameDraft.draft({filename,points:context.rawPoints||context.points,index:index()});
+      byId('rs_date').value=d.date||MamoResultSheet.parseDate(MamoFieldReport.guessDate(context.points,MamoWeather.measurementMinute))||'';
+      byId('rs_complex').value=d.complex||context.site||MamoFieldReport.guessComplex(filename)||'';
+      byId('rs_category').value=d.category;byId('rs_sido').value=d.sido;byId('rs_sigungu').value=d.sigungu;
+      const filled=[d.date&&'측정일자',d.category&&'대분류',d.complex&&'산단명',d.sido&&'시도·시군구'].filter(Boolean);
+      draftNote=filled.length?`${d.placeSource&&d.placeSource!=='filename'?'파일명·측정 좌표로':'파일명으로'} ${filled.join('·')} 초안을 채웠습니다. 확인 후 고치세요.`:'';
       if(!byId('rs_manager').value)byId('rs_manager').value=staff;
     }
     function model(){
@@ -51,7 +60,7 @@
       if(s.unmatched.length)parts.push(`양식에 열이 없는 항목(평균 제외, 합산농도에는 포함): ${s.unmatched.join(', ')}.`);
       if(!m.info[2])parts.push('측정일자를 입력하세요.');
       if(!value('vehicle').trim())parts.push('비고(이동차)를 입력하세요.');
-      status.textContent=(message?message+' ':'')+parts.join(' ');return m;
+      status.textContent=(message?message+' ':'')+(draftNote?draftNote+' ':'')+parts.join(' ');return m;
     }
     function ready(){const m=render();if(!m)return null;if(!value('vehicle').trim()){byId('rs_vehicle').focus();return null;}return m;}
     function open(){
