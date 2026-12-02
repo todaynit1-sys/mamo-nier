@@ -44,3 +44,7 @@ test('담당자 text typed in the result section overrides the report staff name
   const row=sheet.buildRow({points:[],chemicals:[],fields:{department:'한강유역환경청',manager:'  홍길동, 김철수 ',staff:[{name:'신현준'}],complex:'반월산단',facilityCount:'12',week:'3'}});
   assert.deepEqual([row.info[0],row.info[1],row.info[3],row.info[4],row.info[8],row.info[11]],[3,3,'한강청','홍길동, 김철수','반월산단',12]);
 });
+test('output values are rounded to 4 decimals without changing the statistics basis',()=>{
+  const row=sheet.buildRow({points:[{chem:{Benzene:0.680}},{chem:{Benzene:0.657}}],chemicals:['Benzene'],fields:{staff:[]}});
+  assert.equal(row.means[2],0.6685);assert.equal(row.sds[2],0.0163);
+});

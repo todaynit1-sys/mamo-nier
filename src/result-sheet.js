@@ -85,8 +85,11 @@
     const stats=mapping.columns.map(column=>column.sources.length?{...statistics(points.map(point=>pointValue(point,column.sources))),header:column.header,partial:column.partial}:{n:0,mean:null,sd:null,header:column.header,partial:false,missing:true});
     const staff=fields.manager!==undefined?text(fields.manager):(fields.staff||[]).map(s=>text(s.name)).filter(Boolean).join(', ');
     const info14=[info.number,intOrText(fields.week),parseDate(fields.date),info.short,staff,text(fields.sido),text(fields.sigungu),text(fields.category),text(fields.complex),text(fields.site),text(fields.industry),intOrText(fields.facilityCount),text(fields.vehicle),null];
-    return {info:info14,means:stats.map(s=>s.mean),sds:stats.map(s=>s.sd),stats,mapping,pointCount:points.length};
+    const round=value=>value===null?null:Number(value.toFixed(DECIMALS));
+    return {info:info14,means:stats.map(s=>round(s.mean)),sds:stats.map(s=>round(s.sd)),stats,mapping,pointCount:points.length};
   }
+  // Rounded only for output (removes floating-point tails such as 0.6685000000000001).
+  const DECIMALS=4;
   function duplicateFormula(row){return `IF(ISBLANK(M${row}), "값없음", IF(COUNTIFS(A$7:A${row}, A${row}, C$7:C${row}, C${row}, M$7:M${row}, M${row})=1, 1, 0))`;}
   const numberText=value=>value===null||value===undefined||value===''?'':String(value);
   /** Tab-separated row for pasting into the 누적 양식 (column N left empty; fill its formula down in the master sheet). */
@@ -106,7 +109,7 @@
     const date=model.info[2];
     if(date){const [y,m,d]=date.split('-').map(Number);ws.C7={t:'n',v:(Date.UTC(y,m-1,d)-Date.UTC(1899,11,30))/86400000,z:'yyyy-mm-dd'};}
     ws.N7={t:'n',f:duplicateFormula(7)};
-    for(let c=14;c<HEADERS.length;c++){const ref=XLSX.utils.encode_cell({r:6,c});if(ws[ref]&&ws[ref].t==='n')ws[ref].z='0.000';}
+    for(let c=14;c<HEADERS.length;c++){const ref=XLSX.utils.encode_cell({r:6,c});if(ws[ref]&&ws[ref].t==='n')ws[ref].z='0.0000';}
     ws['!cols']=HEADERS.map((_,i)=>({wch:i<14?[8,6,12,10,16,8,10,14,18,16,12,8,12,10][i]:14}));
     const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Sheet1');
     return wb;
