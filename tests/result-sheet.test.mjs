@@ -3,17 +3,24 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url),sheet=require('../src/result-sheet.js');
 
-test('header order matches the 결과보고서 양식 (A6:BL6)',()=>{
-  assert.equal(sheet.HEADERS.length,64);
-  assert.equal(sheet.HEADERS[14],'carbon tetrachloride');assert.equal(sheet.HEADERS[38],'dimethyl disulfide + phenol');
-  assert.equal(sheet.HEADERS[39],'carbon tetrachloride');assert.equal(sheet.HEADERS[63],'dimethyl disulfide + phenol');
+test('header order matches the 수정 양식 (A6:BP6, TXT column order)',()=>{
+  assert.equal(sheet.HEADERS.length,68);
+  assert.equal(sheet.HEADERS[14],'1.3-butadiene');assert.equal(sheet.HEADERS[40],'ethylene oxide');
+  assert.equal(sheet.HEADERS[41],'1.3-butadiene');assert.equal(sheet.HEADERS[67],'ethylene oxide');
+  assert.ok(!sheet.HEADERS.includes('propylene oxide'));
+});
+const TXT_HEADERS=['1.3-butadiene','aniline','styrene','trichloroethylene','acetaldehyde','carbon tetrachloride','hexane','methanol','butanone','tetrachloroethylene','vinyl acetate','methyl tert-butyl ether','formaldehyde','acetone','acrylonitrile','benzene','toluene','xylenes + ethylbenzene','1.2-dichloroethane + vinyl chloride','2-propanol','acetonitrile','acrolein','butanal','chloroform + dichloromethane','dimethyl disulfide','naphthalene','ethylene oxide'];
+test('all 27 columns of the real mobile-measurement TXT map one-to-one in order',()=>{
+  const m=sheet.mapChemicals([...TXT_HEADERS,'TVOC']);
+  assert.deepEqual(m.unmatched,[]);
+  m.columns.forEach((c,i)=>{assert.ok(c.complete,c.header);assert.deepEqual(c.sources.map(x=>x.chemical),[TXT_HEADERS[i]]);});
 });
 test('chemical names match with case, (ppb), punctuation and combined headers',()=>{
   const m=sheet.mapChemicals(['Benzene','Toluene(ppb)','1,3-Butadiene','Chloroform','Dichloromethane','Ethylbenzene+Xylene','MEK','TVOC','Isoprene']);
   const by=Object.fromEntries(m.columns.map(c=>[c.header,c]));
   assert.ok(by.benzene.complete);assert.ok(by.toluene.complete);assert.ok(by['1.3-butadiene'].complete);
   assert.ok(by['chloroform + dichloromethane'].complete);assert.equal(by['chloroform + dichloromethane'].sources.length,2);
-  assert.ok(by['xylenes +ethylbenzene'].complete);assert.ok(by.butanone.complete);
+  assert.ok(by['xylenes + ethylbenzene'].complete);assert.ok(by.butanone.complete);
   assert.deepEqual(m.unmatched,['Isoprene']);
 });
 test('zero, negative, blank and non-numeric values are removed before mean and sample SD',()=>{
@@ -34,7 +41,7 @@ test('combined columns sum the positive parts of each point',()=>{
 test('a single valid value gives a mean and an empty SD; TSV has 64 cells with empty N',()=>{
   const row=sheet.buildRow({points:[{chem:{Benzene:2}},{chem:{Benzene:0}}],chemicals:['Benzene'],fields:{staff:[],vehicle:'수도권1'}});
   const b=row.stats.find(s=>s.header==='benzene');assert.equal(b.mean,2);assert.equal(b.sd,null);
-  const cells=sheet.tsv(row).split('\t');assert.equal(cells.length,64);assert.equal(cells[13],'');assert.equal(cells[16],'2');assert.equal(cells[41],'');
+  const cells=sheet.tsv(row).split('\t');assert.equal(cells.length,68);assert.equal(cells[13],'');assert.equal(cells[14+15],'2');assert.equal(cells[41+15],'');
 });
 test('date parsing accepts report text and compact forms',()=>{
   assert.equal(sheet.parseDate('2026. 6. 1.'),'2026-06-01');assert.equal(sheet.parseDate('2026. 6. 1. ~ 2026. 6. 2.'),'2026-06-01');
@@ -46,5 +53,5 @@ test('담당자 text typed in the result section overrides the report staff name
 });
 test('output values are rounded to 4 decimals without changing the statistics basis',()=>{
   const row=sheet.buildRow({points:[{chem:{Benzene:0.680}},{chem:{Benzene:0.657}}],chemicals:['Benzene'],fields:{staff:[]}});
-  assert.equal(row.means[2],0.6685);assert.equal(row.sds[2],0.0163);
+  assert.equal(row.means[15],0.6685);assert.equal(row.sds[15],0.0163);
 });

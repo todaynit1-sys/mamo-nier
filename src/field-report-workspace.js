@@ -70,7 +70,7 @@
     function resultStatus(message){
       const box=byId('rsMapping');if(!hasData){box.textContent='';return null;}
       let model;try{model=resultModel();}catch(error){box.textContent='결과 행을 만들지 못했습니다. '+error.message;return null;}
-      const s=MamoResultSheet.mappingSummary(model),parts=[`양식 25개 성분 중 ${s.matched}개 연결 · ${model.pointCount}개 지점.`];
+      const s=MamoResultSheet.mappingSummary(model),parts=[`양식 ${MamoResultSheet.SPECIES.length}개 성분 중 ${s.matched}개 연결 · ${model.pointCount}개 지점.`];
       if(s.partial.length)parts.push(`일부 성분만 있음(있는 성분만 합산): ${s.partial.join(', ')}.`);
       if(s.empty.length)parts.push(`파일에 없음(빈칸): ${s.empty.join(', ')}.`);
       if(s.unmatched.length)parts.push(`양식에 없는 파일 항목(제외): ${s.unmatched.join(', ')}.`);

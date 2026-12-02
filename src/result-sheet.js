@@ -1,36 +1,38 @@
-/* Cumulative result-report row (결과보고서 누적 양식).
-   One measurement file → one row: 기관 정보 + 25 성분 평균(ppb) + 25 성분 표준편차.
+/* Cumulative result-report row (결과보고서 누적 양식, 수정안).
+   One measurement file → one row: 기관 정보 + 27 성분 평균(ppb) + 27 성분 표준편차.
    Values ≤ 0, blanks and non-numeric values are treated as empty before statistics. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.MamoResultSheet=api;})(typeof globalThis!=='undefined'?globalThis:this,()=>{
   'use strict';
-  // Column order and header text copied from the 결과보고서 양식 (row 6, O6:AM6 and AN6:BL6).
+  // Column order and header text follow the 수정 양식(제안): the 27 ppb columns of the mobile-measurement TXT, in file order.
   // Each column lists alias groups; a combined column sums one value from every group present.
   const SPECIES=[
-    ['carbon tetrachloride',[['carbon tetrachloride','tetrachloromethane','ccl4']]],
-    ['aniline',[['aniline']]],
-    ['benzene',[['benzene']]],
-    ['styrene',[['styrene']]],
-    ['acrolein',[['acrolein']]],
-    ['acrylonitrile',[['acrylonitrile']]],
-    ['propylene oxide',[['propylene oxide','1,2-epoxypropane']]],
-    ['chloroform + dichloromethane',[['chloroform','trichloromethane'],['dichloromethane','methylene chloride']]],
-    ['formaldehyde',[['formaldehyde']]],
-    ['acetaldehyde',[['acetaldehyde']]],
     ['1.3-butadiene',[['1.3-butadiene','1,3-butadiene','butadiene']]],
-    ['naphthalene',[['naphthalene']]],
-    ['ethylene oxide',[['ethylene oxide']]],
-    ['tetrachloroethylene',[['tetrachloroethylene','tetrachloroethene','perchloroethylene']]],
-    ['1.2-dichloroethane + vinyl chloride',[['1.2-dichloroethane','1,2-dichloroethane','dichloroethane'],['vinyl chloride','chloroethene']]],
-    ['xylenes +ethylbenzene',[['xylenes','xylene','m,p-xylene','m-xylene','p-xylene','o-xylene','mp-xylene'],['ethylbenzene','ethyl benzene']]],
+    ['aniline',[['aniline']]],
+    ['styrene',[['styrene']]],
     ['trichloroethylene',[['trichloroethylene','trichloroethene']]],
-    ['vinyl acetate',[['vinyl acetate']]],
-    ['butanone',[['butanone','2-butanone','methyl ethyl ketone','mek']]],
-    ['toluene',[['toluene']]],
-    ['methanol',[['methanol']]],
+    ['acetaldehyde',[['acetaldehyde']]],
+    ['carbon tetrachloride',[['carbon tetrachloride','tetrachloromethane','ccl4']]],
     ['hexane',[['hexane','n-hexane']]],
+    ['methanol',[['methanol']]],
+    ['butanone',[['butanone','2-butanone','methyl ethyl ketone','mek']]],
+    ['tetrachloroethylene',[['tetrachloroethylene','tetrachloroethene','perchloroethylene']]],
+    ['vinyl acetate',[['vinyl acetate']]],
     ['methyl tert-butyl ether',[['methyl tert-butyl ether','methyl tert butyl ether','mtbe']]],
+    ['formaldehyde',[['formaldehyde']]],
+    ['acetone',[['acetone']]],
+    ['acrylonitrile',[['acrylonitrile']]],
+    ['benzene',[['benzene']]],
+    ['toluene',[['toluene']]],
+    ['xylenes + ethylbenzene',[['xylenes','xylene','m,p-xylene','m-xylene','p-xylene','o-xylene','mp-xylene'],['ethylbenzene','ethyl benzene']]],
+    ['1.2-dichloroethane + vinyl chloride',[['1.2-dichloroethane','1,2-dichloroethane','dichloroethane'],['vinyl chloride','chloroethene']]],
     ['2-propanol',[['2-propanol','isopropanol','isopropyl alcohol','ipa']]],
-    ['dimethyl disulfide + phenol',[['dimethyl disulfide','dmds'],['phenol']]]
+    ['acetonitrile',[['acetonitrile']]],
+    ['acrolein',[['acrolein']]],
+    ['butanal',[['butanal','butyraldehyde']]],
+    ['chloroform + dichloromethane',[['chloroform','trichloromethane'],['dichloromethane','methylene chloride']]],
+    ['dimethyl disulfide',[['dimethyl disulfide','dmds']]],
+    ['naphthalene',[['naphthalene']]],
+    ['ethylene oxide',[['ethylene oxide']]]
   ];
   const INFO_HEADERS=['기관 번호','주차','측정일자','점검기관','담당자','시도','시군구','측정지점(대분류)','측정지점(소분류)','측정지점(사업장)','주요업종','사업장 수','비고','중복 계산'];
   const HEADERS=[...INFO_HEADERS,...SPECIES.map(s=>s[0]),...SPECIES.map(s=>s[0])];
@@ -48,7 +50,7 @@
     if(hits.some(hit=>!hit)||new Set(hits.map(hit=>hit.column)).size!==1)return null;
     return {column:hits[0].column,groups:[...new Set(hits.map(hit=>hit.group))].sort()};
   }
-  /** Match parsed chemical names to the 25 columns. */
+  /** Match parsed chemical names to the form columns. */
   function mapChemicals(chemicals){
     const columns=SPECIES.map(([header,groups])=>({header,groupCount:groups.length,sources:[],covered:new Set()}));
     const unmatched=[];
