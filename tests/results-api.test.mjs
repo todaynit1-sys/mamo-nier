@@ -25,10 +25,10 @@ test('session cookie is signed, HttpOnly and rejected when tampered',async()=>{
   assert.equal(read({headers:{cookie:cookie.replace('capital','master')}}),null);
   assert.equal((await call(results,{})).status,401);
 });
-test('by default only 수도권대기환경청 (capital) may use the DB; others get 403 and resultDb:false at login',async()=>{
+test('by default only 수도권대기환경청 and master may use the DB; others get 403 and resultDb:false at login',async()=>{
   delete process.env.MAMO_RESULT_DB_INSTITUTIONS;
-  const r1=await call(login,{method:'POST',url:'/api/institution',body:{code:'capital-x'}});assert.equal(r1.json.profile.resultDb,true);
-  for(const code of ['hangang-x','master-x']){
+  for(const code of ['capital-x','master-x']){const r=await call(login,{method:'POST',url:'/api/institution',body:{code}});assert.equal(r.json.profile.resultDb,true);}
+  for(const code of ['hangang-x']){
     const r=await call(login,{method:'POST',url:'/api/institution',body:{code}});assert.equal(r.json.profile.resultDb,false);
     const cookie=r.headers['set-cookie'].split(';')[0];
     assert.equal((await call(results,{cookie})).status,403);

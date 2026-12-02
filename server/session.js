@@ -17,9 +17,9 @@ export function issue(res,req,id,now=Date.now()){
   res.setHeader('Set-Cookie',`${COOKIE}=${payload}.${sign(key,payload)}; Path=/api; HttpOnly; SameSite=Strict; Max-Age=${LIFETIME_SECONDS}${secure(req)?'; Secure':''}`);
   return true;
 }
-/** Institutions allowed to use the 결과 누적 DB. Default: 수도권대기환경청 only. Override with MAMO_RESULT_DB_INSTITUTIONS=capital,hangang,... */
+/** Institutions allowed to use the 결과 누적 DB. Default: 수도권대기환경청 and master. Override with MAMO_RESULT_DB_INSTITUTIONS=capital,hangang,... */
 export function resultDbAllowed(id){
-  const list=String(process.env.MAMO_RESULT_DB_INSTITUTIONS||'capital').split(',').map(v=>v.trim()).filter(Boolean);
+  const list=String(process.env.MAMO_RESULT_DB_INSTITUTIONS||'capital,master').split(',').map(v=>v.trim()).filter(Boolean);
   return list.includes(id);
 }
 export function clear(res,req){res.setHeader('Set-Cookie',`${COOKIE}=; Path=/api; HttpOnly; SameSite=Strict; Max-Age=0${secure(req)?'; Secure':''}`);}
