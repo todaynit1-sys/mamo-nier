@@ -21,7 +21,7 @@
   }
   function mount({exportHost,download}){
     const byId=id=>document.getElementById(id);
-    exportHost.insertAdjacentHTML('afterbegin','<section class="card"><h3>결과 누적 DB</h3><p class="hint">현장점검 보고서 창에서 저장한 결과 행을 기간별로 확인·삭제하고 누적 양식 엑셀로 내려받습니다. 우리 기관 자료만 표시합니다(마스터는 전체).</p><button id="btnResultDb" class="btn primary fullButton" type="button">누적 결과 관리</button></section>');
+    exportHost.insertAdjacentHTML('afterbegin','<section class="card" id="resultDbCard" hidden><h3>결과 누적 DB</h3><p class="hint">현장점검 보고서 창에서 저장한 결과 행을 기간별로 확인·삭제하고 누적 양식 엑셀로 내려받습니다. 우리 기관 자료만 표시합니다(마스터는 전체).</p><button id="btnResultDb" class="btn primary fullButton" type="button">누적 결과 관리</button></section>');
     document.body.insertAdjacentHTML('beforeend',`<dialog id="resultDbDialog" aria-labelledby="resultDbTitle"><div class="dialogHeader"><h2 id="resultDbTitle">누적 결과 관리</h2><button class="btn" type="button" id="btnCloseResultDb">닫기</button></div>
       <div class="resultDbFilter"><div class="resultDbQuick" role="group" aria-label="기간 빠른 선택"><button class="btn" type="button" data-range="today">오늘</button><button class="btn" type="button" data-range="week">이번 주</button><button class="btn" type="button" data-range="lastweek">지난주</button><button class="btn" type="button" data-range="month">이번 달</button><button class="btn" type="button" data-range="all">전체</button></div>
       <label>측정일 시작<input type="date" id="resultDbFrom"></label><label>끝<input type="date" id="resultDbTo"></label><button class="btn" type="button" id="btnResultDbLoad">조회</button></div>
@@ -82,6 +82,8 @@
         const data=await api('POST',{body:{formVersion:MamoResultSheet.FORM_VERSION,row:{info:model.info,means:model.means,sds:model.sds},source:source?{sha256:source.sha256,name:source.filename}:null}});
         return data.id;
       },
+      /** Show the DB features only for institutions the server enabled at login. */
+      setEnabled(on){byId('resultDbCard').hidden=!on;document.getElementById('btnSaveResultDb')?.toggleAttribute('hidden',!on);if(!on&&dialog.open)dialog.close();},
       reset(){rows=[];master=false;tbody.innerHTML='';status.textContent='';if(dialog.open)dialog.close();controls();}
     };
   }

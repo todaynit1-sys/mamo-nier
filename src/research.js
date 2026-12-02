@@ -543,14 +543,14 @@
       const response=await fetch('/api/institution',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code}),signal:loginController.signal,cache:'no-store'});
       const result=await response.json();if(request!==loginRequest)return;
       if(!response.ok||!result.ok)throw new Error(result.error?.message||'기관 코드 확인에 실패했습니다.');
-      const profile=result.profile;state.institution=profile;fieldWorkspace.setInstitution(profile);resultDb.reset();login.style.display='none';
+      const profile=result.profile;state.institution=profile;fieldWorkspace.setInstitution(profile);resultDb.reset();resultDb.setEnabled(Boolean(profile.resultDb));login.style.display='none';
       document.querySelector('.workspaceContext .eyebrow').textContent=profile.name;status(profile.name+'으로 접속했습니다.');
     }catch(error){if(request===loginRequest&&error.name!=='AbortError'){byId('loginErr').textContent=error.message==='Failed to fetch'?'서버에 연결하지 못했습니다. 잠시 후 다시 시도하세요.':error.message;access.focus();}}
     finally{if(request===loginRequest){loginController=null;byId('btnLogin').disabled=false;byId('btnLogin').removeAttribute('aria-busy');}}
   }
   byId('btnLogin').onclick=institutionLogin;
   access.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();institutionLogin();}});
-  byId('btnLogout').onclick=()=>{++loginRequest;loginController?.abort();loginController=null;byId('btnLogin').disabled=false;byId('btnLogin').removeAttribute('aria-busy');state.institution=null;fieldWorkspace.setInstitution(null);resultDb.reset();fetch('/api/institution',{method:'DELETE',cache:'no-store'}).catch(()=>{});document.querySelector('.workspaceContext .eyebrow').textContent='ANALYSIS WORKSPACE';access.value='';byId('loginErr').textContent='';login.style.display='flex';access.focus();};
+  byId('btnLogout').onclick=()=>{++loginRequest;loginController?.abort();loginController=null;byId('btnLogin').disabled=false;byId('btnLogin').removeAttribute('aria-busy');state.institution=null;fieldWorkspace.setInstitution(null);resultDb.reset();resultDb.setEnabled(false);fetch('/api/institution',{method:'DELETE',cache:'no-store'}).catch(()=>{});document.querySelector('.workspaceContext .eyebrow').textContent='ANALYSIS WORKSPACE';access.value='';byId('loginErr').textContent='';login.style.display='flex';access.focus();};
   access.focus();
   document.querySelector('.loginTitle').id='loginTitle';login.setAttribute('role','dialog');login.setAttribute('aria-modal','true');login.setAttribute('aria-labelledby','loginTitle');
   function loginFocus(){const blocked=getComputedStyle(login).display!=='none';document.querySelector('header').inert=blocked;byId('dropScreen').inert=blocked;byId('appScreen').inert=blocked;byId('accessCode').setAttribute('aria-invalid',String(Boolean(byId('loginErr').textContent.trim())));}

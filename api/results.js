@@ -3,7 +3,7 @@
 import pg from 'pg';
 import sheet from '../src/result-sheet.js';
 import institution from '../src/institution-access.js';
-import {read} from '../server/session.js';
+import {read,resultDbAllowed} from '../server/session.js';
 export const config={maxDuration:30};
 
 let pool=null,ready=null;
@@ -45,6 +45,7 @@ function body(req){
 export default async function handler(req,res){
   const session=read(req);
   if(!session){fail(res,401,'session','다시 로그인하세요. (접속 확인 시간이 지났거나 로그인하지 않았습니다)');return;}
+  if(!resultDbAllowed(session.id)){fail(res,403,'not-enabled','이 기관은 결과 누적 DB를 사용하지 않습니다.');return;}
   if(!['GET','POST','DELETE'].includes(req.method)){res.setHeader('Allow','GET, POST, DELETE');fail(res,405,'method','지원하지 않는 요청입니다.');return;}
   // Same-site cookie + JSON content type: a cross-site form cannot submit these writes.
   if(req.method!=='GET'&&!/^application\/json\b/i.test(String(req.headers?.['content-type']||''))){fail(res,415,'invalid-request','JSON 요청만 사용할 수 있습니다.');return;}

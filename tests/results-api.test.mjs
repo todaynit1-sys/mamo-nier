@@ -25,7 +25,18 @@ test('session cookie is signed, HttpOnly and rejected when tampered',async()=>{
   assert.equal(read({headers:{cookie:cookie.replace('capital','master')}}),null);
   assert.equal((await call(results,{})).status,401);
 });
+test('by default only 수도권대기환경청 (capital) may use the DB; others get 403 and resultDb:false at login',async()=>{
+  delete process.env.MAMO_RESULT_DB_INSTITUTIONS;
+  const r1=await call(login,{method:'POST',url:'/api/institution',body:{code:'capital-x'}});assert.equal(r1.json.profile.resultDb,true);
+  for(const code of ['hangang-x','master-x']){
+    const r=await call(login,{method:'POST',url:'/api/institution',body:{code}});assert.equal(r.json.profile.resultDb,false);
+    const cookie=r.headers['set-cookie'].split(';')[0];
+    assert.equal((await call(results,{cookie})).status,403);
+    assert.equal((await call(results,{method:'POST',cookie,body:{formVersion:sheet.FORM_VERSION,row:row('2026-11-17','x')}})).status,403);
+  }
+});
 test('results API: per-institution isolation, master read-all, own-only delete, duplicates, date filter',{skip:!url},async()=>{
+  process.env.MAMO_RESULT_DB_INSTITUTIONS='capital,hangang,master';
   const pool=new pg.Pool({connectionString:url});await pool.query('DROP TABLE IF EXISTS mamo_result_rows');usePool(pool);
   const capital=await session('capital-x'),hangang=await session('hangang-x'),master=await session('master-x');
   const sha='a'.repeat(64);
@@ -50,5 +61,5 @@ test('results API: per-institution isolation, master read-all, own-only delete, 
   r=await call(results,{method:'DELETE',cookie:master,body:{ids:[capitalId]}});assert.deepEqual(r.json.deleted,[],'master cannot delete others');
   r=await call(results,{method:'DELETE',cookie:capital,body:{ids:[capitalId]}});assert.deepEqual(r.json.deleted,[capitalId]);
   r=await call(results,{cookie:master});assert.equal(r.json.rows.length,2);
-  await pool.end();
+  await pool.end();delete process.env.MAMO_RESULT_DB_INSTITUTIONS;
 });

@@ -1,6 +1,6 @@
 import {createHash,timingSafeEqual} from 'node:crypto';
 import institution from '../src/institution-access.js';
-import {issue,clear} from '../server/session.js';
+import {issue,clear,resultDbAllowed} from '../server/session.js';
 
 // Credential values are supplied only by the deployment's encrypted environment.
 export function verifyInstitution(code,configuration){
@@ -24,5 +24,5 @@ export default async function handler(req,res){
   if(!result.configured){send(res,503,{ok:false,error:{code:'configuration',message:'기관 접속 설정을 확인 중입니다. 잠시 후 다시 시도하세요.'}});return;}
   if(!result.profile){send(res,401,{ok:false,error:{code:'invalid-code',message:'기관 코드가 올바르지 않습니다.'}});return;}
   issue(res,req,result.id);
-  send(res,200,{ok:true,profile:result.profile});
+  send(res,200,{ok:true,profile:{...result.profile,resultDb:resultDbAllowed(result.id)}});
 }
