@@ -100,26 +100,39 @@
     return cells.map(c=>String(c).replace(/[\t\r\n]+/g,' ')).join('\t');
   }
   /** SheetJS workbook in the 양식 layout: guide rows 1–5, header row 6, data row 7 (with the 중복 계산 formula). */
-  function workbook(XLSX,model){
-    const aoa=Array.from({length:7},()=>[]);
+  /** SheetJS workbook in the 양식 layout: guide rows 1–5, header row 6, data from row 7 (each with the 중복 계산 formula). */
+  function workbook(XLSX,models){
+    const list=Array.isArray(models)?models:[models];
+    const aoa=Array.from({length:6},()=>[]);
     aoa[0][0]='※ 자료는 누적 작성 ';aoa[1][0]='※ 튀는 데이터 확인 (제외 or 포함)';aoa[2][0]='※ ① 맵핑프로그램 데이터 추출 → ②음수, 0값은 빈칸으로 처리 후 평균, 표준편차 입력';
     aoa[0][10]='기관 번호';aoa[1][10]='점검기관';OFFICES.forEach(([n,s],i)=>{aoa[0][11+i]=n;aoa[1][11+i]=s;});
     aoa[4][1]='숫자만 작성';aoa[4][4]='연구사,연구원 입력';aoa[4][7]='산단대분류';aoa[4][8]='산단명';aoa[4][12]='이동차 구분하여 작성(빈칸X)';aoa[4][13]='수식으로 자동 계산';aoa[4][14]='평균(ppb)';aoa[4][14+SPECIES.length]='표준편차';
     aoa[5]=HEADERS.slice();
-    aoa[6]=[...model.info,...model.means,...model.sds].map(v=>v===null?undefined:v);
+    for(const model of list)aoa.push([...model.info,...model.means,...model.sds].map(v=>v===null?undefined:v));
     const ws=XLSX.utils.aoa_to_sheet(aoa,{cellDates:false});
-    const date=model.info[2];
-    if(date){const [y,m,d]=date.split('-').map(Number);ws.C7={t:'n',v:(Date.UTC(y,m-1,d)-Date.UTC(1899,11,30))/86400000,z:'yyyy-mm-dd'};}
-    ws.N7={t:'n',f:duplicateFormula(7)};
-    for(let c=14;c<HEADERS.length;c++){const ref=XLSX.utils.encode_cell({r:6,c});if(ws[ref]&&ws[ref].t==='n')ws[ref].z='0.0000';}
+    list.forEach((model,i)=>{
+      const r=7+i,date=model.info[2];
+      if(date){const [y,m,d]=date.split('-').map(Number);ws['C'+r]={t:'n',v:(Date.UTC(y,m-1,d)-Date.UTC(1899,11,30))/86400000,z:'yyyy-mm-dd'};}
+      ws['N'+r]={t:'n',f:duplicateFormula(r)};
+      for(let c=14;c<HEADERS.length;c++){const ref=XLSX.utils.encode_cell({r:r-1,c});if(ws[ref]&&ws[ref].t==='n')ws[ref].z='0.0000';}
+    });
+    ws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(6,5+list.length),c:HEADERS.length-1}});
     ws['!cols']=HEADERS.map((_,i)=>({wch:i<14?[8,6,12,10,16,8,10,14,18,16,12,8,12,10][i]:14}));
     const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Sheet1');
     return wb;
+  }
+  /** Validate a stored/submitted row: {info[14], means[n], sds[n]} with plain values only. */
+  function validRow(row){
+    const n=SPECIES.length,cell=v=>v===null||(typeof v==='number'&&Number.isFinite(v))||(typeof v==='string'&&v.length<=200);
+    const num=v=>v===null||(typeof v==='number'&&Number.isFinite(v));
+    return Boolean(row&&Array.isArray(row.info)&&row.info.length===14&&row.info.every(cell)&&Array.isArray(row.means)&&row.means.length===n&&row.means.every(num)&&Array.isArray(row.sds)&&row.sds.length===n&&row.sds.every(num)&&(row.info[2]===null||/^\d{4}-\d{2}-\d{2}$/.test(row.info[2])));
   }
   /** One-line summary of the chemical matching for the UI. */
   function mappingSummary(model){
     const matched=model.stats.filter(s=>!s.missing),empty=model.stats.filter(s=>s.missing).map(s=>s.header),partial=model.stats.filter(s=>s.partial).map(s=>s.header);
     return {matched:matched.length,empty,partial,unmatched:model.mapping.unmatched};
   }
-  return {SPECIES,HEADERS,OFFICES,office,mapChemicals,pointValue,statistics,parseDate,buildRow,tsv,workbook,mappingSummary,duplicateFormula};
+  // Bump when the column set changes so stored rows of an older form are not mixed into a newer export.
+  const FORM_VERSION='txt27-v1';
+  return {FORM_VERSION,validRow,SPECIES,HEADERS,OFFICES,office,mapChemicals,pointValue,statistics,parseDate,buildRow,tsv,workbook,mappingSummary,duplicateFormula};
 });

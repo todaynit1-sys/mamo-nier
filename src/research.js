@@ -529,7 +529,8 @@
     });
   };
   byId('btnPrintReport').onclick=()=>{byId('reportFrame').contentWindow.focus();byId('reportFrame').contentWindow.print();};
-  fieldWorkspace=MamoFieldWorkspace.mount({candidateHost:candidateCard,exportHost:panelExport,getSource:()=>state.source,getData:()=>({snapshot:capture(),points:state.ofp?.points||S.points,rawPoints:S.points,chemicals:S.chems.slice(),units:{...S.units},site:byId('researchSite').value.trim(),source:state.source}),renderMap:async shot=>{const size=map.getSize(),svg=figureSvg(shot,true),image=await png(svg,2);return {png:image,dataUrl:await blobDataUrl(image),size:{width:size.x,height:size.y}};},download:save});
+  const resultDb=MamoResultDb.mount({exportHost:panelExport,download:save});
+  fieldWorkspace=MamoFieldWorkspace.mount({saveResult:(model,source)=>resultDb.save(model,source),candidateHost:candidateCard,exportHost:panelExport,getSource:()=>state.source,getData:()=>({snapshot:capture(),points:state.ofp?.points||S.points,rawPoints:S.points,chemicals:S.chems.slice(),units:{...S.units},site:byId('researchSite').value.trim(),source:state.source}),renderMap:async shot=>{const size=map.getSize(),svg=figureSvg(shot,true),image=await png(svg,2);return {png:image,dataUrl:await blobDataUrl(image),size:{width:size.x,height:size.y}};},download:save});
   const login=byId('loginScreen');
   const access=byId('accessCode');access.inputMode='text';access.autocapitalize='off';access.spellcheck=false;access.placeholder='기관 코드를 입력하세요';
   document.querySelector('.accessLabel').textContent='기관 접속 코드';
@@ -542,14 +543,14 @@
       const response=await fetch('/api/institution',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code}),signal:loginController.signal,cache:'no-store'});
       const result=await response.json();if(request!==loginRequest)return;
       if(!response.ok||!result.ok)throw new Error(result.error?.message||'기관 코드 확인에 실패했습니다.');
-      const profile=result.profile;state.institution=profile;fieldWorkspace.setInstitution(profile);login.style.display='none';
+      const profile=result.profile;state.institution=profile;fieldWorkspace.setInstitution(profile);resultDb.reset();login.style.display='none';
       document.querySelector('.workspaceContext .eyebrow').textContent=profile.name;status(profile.name+'으로 접속했습니다.');
     }catch(error){if(request===loginRequest&&error.name!=='AbortError'){byId('loginErr').textContent=error.message==='Failed to fetch'?'서버에 연결하지 못했습니다. 잠시 후 다시 시도하세요.':error.message;access.focus();}}
     finally{if(request===loginRequest){loginController=null;byId('btnLogin').disabled=false;byId('btnLogin').removeAttribute('aria-busy');}}
   }
   byId('btnLogin').onclick=institutionLogin;
   access.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();institutionLogin();}});
-  byId('btnLogout').onclick=()=>{++loginRequest;loginController?.abort();loginController=null;byId('btnLogin').disabled=false;byId('btnLogin').removeAttribute('aria-busy');state.institution=null;fieldWorkspace.setInstitution(null);document.querySelector('.workspaceContext .eyebrow').textContent='ANALYSIS WORKSPACE';access.value='';byId('loginErr').textContent='';login.style.display='flex';access.focus();};
+  byId('btnLogout').onclick=()=>{++loginRequest;loginController?.abort();loginController=null;byId('btnLogin').disabled=false;byId('btnLogin').removeAttribute('aria-busy');state.institution=null;fieldWorkspace.setInstitution(null);resultDb.reset();fetch('/api/institution',{method:'DELETE',cache:'no-store'}).catch(()=>{});document.querySelector('.workspaceContext .eyebrow').textContent='ANALYSIS WORKSPACE';access.value='';byId('loginErr').textContent='';login.style.display='flex';access.focus();};
   access.focus();
   document.querySelector('.loginTitle').id='loginTitle';login.setAttribute('role','dialog');login.setAttribute('aria-modal','true');login.setAttribute('aria-labelledby','loginTitle');
   function loginFocus(){const blocked=getComputedStyle(login).display!=='none';document.querySelector('header').inert=blocked;byId('dropScreen').inert=blocked;byId('appScreen').inert=blocked;byId('accessCode').setAttribute('aria-invalid',String(Boolean(byId('loginErr').textContent.trim())));}
