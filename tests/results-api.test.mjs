@@ -17,7 +17,7 @@ function call(handler,{method='GET',url='/api/results',body,cookie,type='applica
   });
 }
 async function session(code){const r=await call(login,{method:'POST',url:'/api/institution',body:{code}});assert.equal(r.status,200);return r.headers['set-cookie'].split(';')[0];}
-const row=(date,vehicle,mean=1)=>{const n=sheet.SPECIES.length;return {info:[99,1,date,'가짜청','담당',null,null,null,'산단',null,null,3,vehicle,null],means:Array(n).fill(mean),sds:Array(n).fill(null)};};
+const row=(date,vehicle,mean=1)=>{const n=sheet.VALUE_COLUMNS;return {info:[99,1,date,'가짜청','담당',null,null,null,'산단',null,null,3,vehicle,null],means:Array(n).fill(mean),sds:Array(n).fill(null)};};
 
 test('session cookie is signed, HttpOnly and rejected when tampered',async()=>{
   const cookie=await session('capital-x');

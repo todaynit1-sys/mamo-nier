@@ -73,7 +73,7 @@
       const s=MamoResultSheet.mappingSummary(model),parts=[`양식 ${MamoResultSheet.SPECIES.length}개 성분 중 ${s.matched}개 연결 · ${model.pointCount}개 지점.`];
       if(s.partial.length)parts.push(`일부 성분만 있음(있는 성분만 합산): ${s.partial.join(', ')}.`);
       if(s.empty.length)parts.push(`파일에 없음(빈칸): ${s.empty.join(', ')}.`);
-      if(s.unmatched.length)parts.push(`양식에 없는 파일 항목(제외): ${s.unmatched.join(', ')}.`);
+      if(s.unmatched.length)parts.push(`양식에 열이 없는 파일 항목(평균 제외, 합산농도에는 포함): ${s.unmatched.join(', ')}.`);
       if(!model.info[2])parts.push('측정일자를 입력하세요(예: 2026-12-01).');
       if(!String(byId('rsVehicle').value).trim())parts.push('비고(이동차)를 입력하세요.');
       box.textContent=(message?message+' ':'')+parts.join(' ');return model;
