@@ -19,9 +19,9 @@ test('합산농도 equals the TXT total of every ppb column (two real rows), and
   const v2=[0.709,0.847,2.194,5.549,27.820,6.284,38.202,6.853,11.658,4.328,6.145,11.187,54.361,7.572,0.657,3.408,5.953,7.212,1.928,3.692,2.460,21.978,10.556,10.595,4.491,1.699,12.108];
   const pts=[v1,v2,v1.map(()=>-1)].map(v=>({chem:Object.fromEntries(TXT_HEADERS.map((h,i)=>[h,v[i]]))}));
   const row=sheet.buildRow({points:pts,chemicals:TXT_HEADERS,fields:{staff:[]}});
-  assert.equal(row.means[24],Number(((313.681+270.446)/2).toFixed(4)));
+  assert.equal(row.means[24],292.1,'(313.681+270.446)/2 = 292.0635 → 292.1');
   assert.equal(row.stats[24].n,2);
-  assert.equal(row.means[23],12.111,'ethylene oxide');assert.equal(row.means[21],4.6685,'dimethyl disulfide → dimethyl disulfide + phenol');
+  assert.equal(row.means[23],12.1,'ethylene oxide 12.111');assert.equal(row.means[21],4.7,'dimethyl disulfide → dimethyl disulfide + phenol');
 });
 test('chemical names match with case, (ppb), punctuation and combined headers',()=>{
   const m=sheet.mapChemicals(['Benzene','Toluene(ppb)','1,3-Butadiene','Chloroform','Dichloromethane','Ethylbenzene+Xylene','MEK','TVOC','Isoprene']);
@@ -59,9 +59,10 @@ test('담당자 text typed in the result section overrides the report staff name
   const row=sheet.buildRow({points:[],chemicals:[],fields:{department:'한강유역환경청',manager:'  홍길동, 김철수 ',staff:[{name:'신현준'}],complex:'반월산단',facilityCount:'12',week:'3'}});
   assert.deepEqual([row.info[0],row.info[1],row.info[3],row.info[4],row.info[8],row.info[11]],[3,3,'한강청','홍길동, 김철수','반월산단',12]);
 });
-test('output values are rounded to 4 decimals without changing the statistics basis',()=>{
+test('output values are rounded half-up to 1 decimal; statistics use full precision',()=>{
   const row=sheet.buildRow({points:[{chem:{Benzene:0.680}},{chem:{Benzene:0.657}}],chemicals:['Benzene'],fields:{staff:[]}});
-  assert.equal(row.means[14],0.6685);assert.equal(row.sds[14],0.0163);
+  assert.equal(row.means[14],0.7,'0.6685');assert.equal(row.sds[14],0,'0.0163');assert.equal(row.stats[14].mean,0.6685000000000001);
+  for(const [v,e] of [[1.45,1.5],[2.25,2.3],[0.05,0.1],[0.04999,0],[226.8929,226.9],[13.939,13.9],[0.0616,0.1],[1.25,1.3]])assert.equal(sheet.round(v),e,String(v));
 });
 test('the 24종 TXT (261202) maps every column to the same form position with no leftovers',()=>{
   const names=FORM_ROW6.slice(14,38);

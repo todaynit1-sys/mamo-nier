@@ -98,16 +98,22 @@
     stats.push(unique.length?{...statistics(points.map(point=>pointTotal(point,unique))),header:TOTAL_MEAN,partial:false}:{n:0,mean:null,sd:null,header:TOTAL_MEAN,partial:false,missing:true});
     const staff=fields.manager!==undefined?text(fields.manager):(fields.staff||[]).map(s=>text(s.name)).filter(Boolean).join(', ');
     const info14=[info.number,intOrText(fields.week),parseDate(fields.date),info.short,staff,text(fields.sido),text(fields.sigungu),text(fields.category),text(fields.complex),text(fields.site),text(fields.industry),intOrText(fields.facilityCount),text(fields.vehicle),null];
-    const round=value=>value===null?null:Number(value.toFixed(DECIMALS));
     return {info:info14,means:stats.map(s=>round(s.mean)),sds:stats.map(s=>round(s.sd)),stats,mapping,pointCount:points.length};
   }
-  // Rounded only for output (removes floating-point tails such as 0.6685000000000001).
-  const DECIMALS=4;
+  // 평균·표준편차는 전체 정밀도로 계산한 뒤 출력할 때만 소수 첫째 자리로 반올림(사사오입, 예: 1.45 → 1.5).
+  const DECIMALS=1;
+  /** Half-up decimal rounding on the decimal representation, avoiding binary artefacts (1.45 → 1.5, not 1.4). */
+  function round(value){
+    if(value===null||value===undefined||!Number.isFinite(value))return null;
+    const sign=value<0?-1:1,shifted=Math.round(Number(Math.abs(value)+'e'+DECIMALS));
+    return sign*Number(shifted+'e-'+DECIMALS);
+  }
   function duplicateFormula(row){return `IF(ISBLANK(M${row}), "값없음", IF(COUNTIFS(A$7:A${row}, A${row}, C$7:C${row}, C${row}, M$7:M${row}, M${row})=1, 1, 0))`;}
   const numberText=value=>value===null||value===undefined||value===''?'':String(value);
+  const roundCell=value=>typeof value==='number'?round(value):value;
   /** Tab-separated row for pasting into the 누적 양식 (column N left empty; fill its formula down in the master sheet). */
   function tsv(model){
-    const cells=[...model.info.map((v,i)=>i===13?'':numberText(v)),...model.means.map(numberText),...model.sds.map(numberText)];
+    const cells=[...model.info.map((v,i)=>i===13?'':numberText(v)),...model.means.map(v=>numberText(roundCell(v))),...model.sds.map(v=>numberText(roundCell(v)))];
     return cells.map(c=>String(c).replace(/[\t\r\n]+/g,' ')).join('\t');
   }
   /** SheetJS workbook in the 양식 layout: guide rows 1–5, header row 6, data from row 7 (each with the 중복 계산 formula). */
@@ -118,13 +124,13 @@
     aoa[0][10]='기관 번호';aoa[1][10]='점검기관';OFFICES.forEach(([n,s],i)=>{aoa[0][11+i]=n;aoa[1][11+i]=s;});
     aoa[4][1]='숫자만 작성';aoa[4][4]='연구사,연구원 입력';aoa[4][7]='산단대분류';aoa[4][8]='산단명';aoa[4][12]='이동차 구분하여 작성(빈칸X)';aoa[4][13]='수식으로 자동 계산';aoa[3][14]=SPECIES.length+'종';aoa[4][14]='평균(ppb)';aoa[4][14+VALUE_COLUMNS]='표준편차';
     aoa[5]=HEADERS.slice();
-    for(const model of list)aoa.push([...model.info,...model.means,...model.sds].map(v=>v===null?undefined:v));
+    for(const model of list)aoa.push([...model.info,...model.means.map(roundCell),...model.sds.map(roundCell)].map(v=>v===null?undefined:v));
     const ws=XLSX.utils.aoa_to_sheet(aoa,{cellDates:false});
     list.forEach((model,i)=>{
       const r=7+i,date=model.info[2];
       if(date){const [y,m,d]=date.split('-').map(Number);ws['C'+r]={t:'n',v:(Date.UTC(y,m-1,d)-Date.UTC(1899,11,30))/86400000,z:'yyyy-mm-dd'};}
       ws['N'+r]={t:'n',f:duplicateFormula(r)};
-      for(let c=14;c<HEADERS.length;c++){const ref=XLSX.utils.encode_cell({r:r-1,c});if(ws[ref]&&ws[ref].t==='n')ws[ref].z='0.0000';}
+      for(let c=14;c<HEADERS.length;c++){const ref=XLSX.utils.encode_cell({r:r-1,c});if(ws[ref]&&ws[ref].t==='n')ws[ref].z='0.0';}
     });
     ws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(6,5+list.length),c:HEADERS.length-1}});
     ws['!cols']=HEADERS.map((_,i)=>({wch:i<14?[8,6,12,10,16,8,10,14,18,16,12,8,12,10][i]:14}));
@@ -145,5 +151,5 @@
   // Bump when the column set changes so stored rows of an older form are not mixed into a newer export.
   const FORM_VERSION='sift24-v1';
   const SHEET_NAME='양식1_이동차(SIFT-MS)';
-  return {FORM_VERSION,validRow,SPECIES,HEADERS,VALUE_COLUMNS,TOTAL_MEAN,pointTotal,OFFICES,office,mapChemicals,pointValue,statistics,parseDate,buildRow,tsv,workbook,mappingSummary,duplicateFormula};
+  return {round,DECIMALS,FORM_VERSION,validRow,SPECIES,HEADERS,VALUE_COLUMNS,TOTAL_MEAN,pointTotal,OFFICES,office,mapChemicals,pointValue,statistics,parseDate,buildRow,tsv,workbook,mappingSummary,duplicateFormula};
 });
