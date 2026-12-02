@@ -128,7 +128,7 @@
     });
     ws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(6,5+list.length),c:HEADERS.length-1}});
     ws['!cols']=HEADERS.map((_,i)=>({wch:i<14?[8,6,12,10,16,8,10,14,18,16,12,8,12,10][i]:14}));
-    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Sheet1');
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,SHEET_NAME);
     return wb;
   }
   /** Validate a stored/submitted row: {info[14], means[n], sds[n]} with plain values only. */
@@ -144,5 +144,6 @@
   }
   // Bump when the column set changes so stored rows of an older form are not mixed into a newer export.
   const FORM_VERSION='sift24-v1';
+  const SHEET_NAME='양식1_이동차(SIFT-MS)';
   return {FORM_VERSION,validRow,SPECIES,HEADERS,VALUE_COLUMNS,TOTAL_MEAN,pointTotal,OFFICES,office,mapChemicals,pointValue,statistics,parseDate,buildRow,tsv,workbook,mappingSummary,duplicateFormula};
 });
