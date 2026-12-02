@@ -63,3 +63,9 @@ test('output values are rounded to 4 decimals without changing the statistics ba
   const row=sheet.buildRow({points:[{chem:{Benzene:0.680}},{chem:{Benzene:0.657}}],chemicals:['Benzene'],fields:{staff:[]}});
   assert.equal(row.means[14],0.6685);assert.equal(row.sds[14],0.0163);
 });
+test('the 24종 TXT (261202) maps every column to the same form position with no leftovers',()=>{
+  const names=FORM_ROW6.slice(14,38);
+  const m=sheet.mapChemicals(names.map(n=>n+' (ppb)'));
+  assert.deepEqual(m.unmatched,[]);
+  m.columns.forEach((c,i)=>{assert.ok(c.complete,c.header);assert.deepEqual(c.sources.map(x=>x.chemical),[names[i]+' (ppb)']);});
+});
