@@ -6,7 +6,7 @@
   const number = (value, digits = 2) => value===null||value===undefined||value===''?'미기록':Number.isFinite(Number(value)) ? Number(value).toLocaleString('ko-KR', {maximumFractionDigits: digits}) : '미기록';
   const displayTime = value => new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',dateStyle:'medium',timeStyle:'short'}).format(new Date(value))+' (KST)';
   const state = {sample:false, source:null, quality:null, panel:'analysis', busy:false, mapReady:false, statusTimer:null, lastFocus:null,facilitySource:{kind:'embedded',filename:null},pendingFacility:null,weather:null};
-  let fieldWorkspace=null,resultWorkspaceRef=null;
+  let fieldWorkspace=null,resultWorkspaceRef=null,fileArchiveRef=null;
   const facilityRegistry=JSON.parse(byId('facilityProvenance')?.textContent||'null');
   function currentFacilityDataset(){
     if(state.facilitySource.kind!=='embedded'||S.mode!==facilityRegistry?.region)return null;
@@ -390,6 +390,7 @@
       upload.dataset.kind='success';upload.textContent=`${pts.length}개 지점 준비 완료`;status(`${state.sample?'가상 예시':'측정 파일'} ${pts.length}개 지점을 불러왔습니다.${state.quality.excluded?' 좌표가 유효하지 않은 '+state.quality.excluded+'행은 제외했습니다.':''}`);
       if(state.quality.nonNumericConcentrationCells){status(`농도 빈값·비수치 ${state.quality.nonNumericConcentrationCells}개에 기존 파서의 0 처리·성분 합 정책이 적용됐습니다. 원본 자료를 확인하세요.`,true);}
       refreshUi();
+      if(!state.sample&&!options.archived)fileArchiveRef?.autoSave(file);
     }catch(error){upload.dataset.kind='error';upload.textContent=`파일을 열지 못했습니다. ${error.message} 위도·경도와 성분(ppb) 또는 TVOC 열, 구분자를 확인하고 다시 선택하세요.`;status(upload.textContent,true);byId('btnCsv').disabled=false;(byId('appScreen').classList.contains('hidden')?byId('dropZone'):byId('btnCsv')).focus();}
     finally{byId('btnCsv').disabled=false;byId('dropZone').removeAttribute('aria-busy');}
   };
@@ -529,6 +530,7 @@
     });
   };
   byId('btnPrintReport').onclick=()=>{byId('reportFrame').contentWindow.focus();byId('reportFrame').contentWindow.print();};
+  fileArchiveRef=MamoFileArchive.mount({startHost:document.querySelector('.startUtilities'),exportHost:panelExport,open:(file,options)=>loadMeasurement(file,options),notify:status});
   const resultDb=MamoResultDb.mount({exportHost:panelExport,download:save});
   const resultWorkspace=MamoResultWorkspace.mount({headerAnchor:byId('btnCsv'),exportHost:panelExport,getData:()=>({snapshot:capture(),points:state.ofp?.points||S.points,rawPoints:S.points,chemicals:S.chems.slice(),site:byId('researchSite').value.trim(),source:state.source}),getInstitution:()=>state.institution,download:save,saveResult:(model,source)=>resultDb.save(model,source),openDb:()=>resultDb.open()});resultWorkspaceRef=resultWorkspace;
   fieldWorkspace=MamoFieldWorkspace.mount({openResultSheet:()=>resultWorkspace.open(),candidateHost:candidateCard,exportHost:panelExport,getSource:()=>state.source,getData:()=>({snapshot:capture(),points:state.ofp?.points||S.points,rawPoints:S.points,chemicals:S.chems.slice(),units:{...S.units},site:byId('researchSite').value.trim(),source:state.source}),renderMap:async shot=>{const size=map.getSize(),svg=figureSvg(shot,true),image=await png(svg,2);return {png:image,dataUrl:await blobDataUrl(image),size:{width:size.x,height:size.y}};},download:save});
@@ -544,14 +546,14 @@
       const response=await fetch('/api/institution',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code}),signal:loginController.signal,cache:'no-store'});
       const result=await response.json();if(request!==loginRequest)return;
       if(!response.ok||!result.ok)throw new Error(result.error?.message||'기관 코드 확인에 실패했습니다.');
-      const profile=result.profile;state.institution=profile;fieldWorkspace.setInstitution(profile);resultDb.reset();resultDb.setEnabled(Boolean(profile.resultDb));resultWorkspace.reset();resultWorkspace.setDbEnabled(Boolean(profile.resultDb));login.style.display='none';
+      const profile=result.profile;state.institution=profile;fieldWorkspace.setInstitution(profile);resultDb.reset();resultDb.setEnabled(Boolean(profile.resultDb));resultWorkspace.reset();resultWorkspace.setDbEnabled(Boolean(profile.resultDb));fileArchiveRef.setEnabled(Boolean(profile.resultDb));login.style.display='none';
       document.querySelector('.workspaceContext .eyebrow').textContent=profile.name;status(profile.name+'으로 접속했습니다.');
     }catch(error){if(request===loginRequest&&error.name!=='AbortError'){byId('loginErr').textContent=error.message==='Failed to fetch'?'서버에 연결하지 못했습니다. 잠시 후 다시 시도하세요.':error.message;access.focus();}}
     finally{if(request===loginRequest){loginController=null;byId('btnLogin').disabled=false;byId('btnLogin').removeAttribute('aria-busy');}}
   }
   byId('btnLogin').onclick=institutionLogin;
   access.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();institutionLogin();}});
-  byId('btnLogout').onclick=()=>{++loginRequest;loginController?.abort();loginController=null;byId('btnLogin').disabled=false;byId('btnLogin').removeAttribute('aria-busy');state.institution=null;fieldWorkspace.setInstitution(null);resultDb.reset();resultDb.setEnabled(false);resultWorkspace.reset();resultWorkspace.setDbEnabled(false);fetch('/api/institution',{method:'DELETE',cache:'no-store'}).catch(()=>{});document.querySelector('.workspaceContext .eyebrow').textContent='ANALYSIS WORKSPACE';access.value='';byId('loginErr').textContent='';login.style.display='flex';access.focus();};
+  byId('btnLogout').onclick=()=>{++loginRequest;loginController?.abort();loginController=null;byId('btnLogin').disabled=false;byId('btnLogin').removeAttribute('aria-busy');state.institution=null;fieldWorkspace.setInstitution(null);resultDb.reset();resultDb.setEnabled(false);resultWorkspace.reset();resultWorkspace.setDbEnabled(false);fileArchiveRef.setEnabled(false);fetch('/api/institution',{method:'DELETE',cache:'no-store'}).catch(()=>{});document.querySelector('.workspaceContext .eyebrow').textContent='ANALYSIS WORKSPACE';access.value='';byId('loginErr').textContent='';login.style.display='flex';access.focus();};
   access.focus();
   document.querySelector('.loginTitle').id='loginTitle';login.setAttribute('role','dialog');login.setAttribute('aria-modal','true');login.setAttribute('aria-labelledby','loginTitle');
   function loginFocus(){const blocked=getComputedStyle(login).display!=='none';document.querySelector('header').inert=blocked;byId('dropScreen').inert=blocked;byId('appScreen').inert=blocked;byId('accessCode').setAttribute('aria-invalid',String(Boolean(byId('loginErr').textContent.trim())));}

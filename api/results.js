@@ -8,7 +8,7 @@ export const config={maxDuration:30};
 
 let pool=null,ready=null;
 function connectionString(){return process.env.DATABASE_URL_POOLED||process.env.DATABASE_URL||process.env.POSTGRES_URL||'';}
-function db(){
+export function database(){
   if(!pool){
     const raw=connectionString();if(!raw)return null;
     // TLS is configured explicitly below; drop sslmode so pg does not override it (and warn about alias semantics).
@@ -51,7 +51,7 @@ export default async function handler(req,res){
   if(!['GET','POST','DELETE'].includes(req.method)){res.setHeader('Allow','GET, POST, DELETE');fail(res,405,'method','지원하지 않는 요청입니다.');return;}
   // Same-site cookie + JSON content type: a cross-site form cannot submit these writes.
   if(req.method!=='GET'&&!/^application\/json\b/i.test(String(req.headers?.['content-type']||''))){fail(res,415,'invalid-request','JSON 요청만 사용할 수 있습니다.');return;}
-  const client=db();
+  const client=database();
   if(!client){fail(res,503,'database','결과 DB가 아직 연결되지 않았습니다. 관리자에게 DB 연결(DATABASE_URL)을 요청하세요.');return;}
   const master=session.id==='master';
   try{
