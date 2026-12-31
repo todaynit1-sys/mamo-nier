@@ -78,7 +78,7 @@
       const list=targetRows();if(!list.length)return;
       const bytes=XLSX.write(MamoResultSheet.workbook(XLSX,list.map(r=>r.row)),{bookType:'xlsx',type:'array'});
       const from=byId('resultDbFrom').value.replace(/-/g,''),to=byId('resultDbTo').value.replace(/-/g,'');
-      download(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),`MAMO_양식1_이동차_${from||to?`${from||'처음'}-${to||'끝'}`:'전체'}${list.length<rows.length?`_선택${list.length}행`:''}.xlsx`);
+      download(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),`대기오염분석_양식1_이동차_${from||to?`${from||'처음'}-${to||'끝'}`:'전체'}${list.length<rows.length?`_선택${list.length}행`:''}.xlsx`);
       status.textContent=`${list.length}행을 양식1_이동차(SIFT-MS) 엑셀로 저장했습니다. 7행부터 복사해 실적 파일에 붙여넣으면 N열 수식도 맞춰집니다.`;
     };
     byId('btnResultDbCopy').onclick=async()=>{

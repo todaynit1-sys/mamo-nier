@@ -141,7 +141,7 @@
     byId('btnFileStatsCsv').onclick=()=>{
       const label=VIEWS.find(([key])=>key===statsKey)[1];
       const text=statsKey==='component'?MamoArchiveStats.componentsCsv(statsRows):MamoArchiveStats.csv(statsRows,label.replace(/별$/,''));
-      download(new Blob(['﻿'+text],{type:'text/csv;charset=utf-8'}),`MAMO_보관파일_통계_${label}_${new Date(Date.now()+9*3600e3).toISOString().slice(0,10).replace(/-/g,'')}.csv`);
+      download(new Blob(['﻿'+text],{type:'text/csv;charset=utf-8'}),`대기오염분석_보관파일_통계_${label}_${new Date(Date.now()+9*3600e3).toISOString().slice(0,10).replace(/-/g,'')}.csv`);
     };
 
     /* ---------- 보관함 목록 ---------- */

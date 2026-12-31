@@ -7,7 +7,7 @@
   // Inputs kept for the whole tab (same vehicle/staff/region are reused file after file); per-file ones reset on a new file.
   const FIELDS=[
     ['week','주차','숫자 또는 사전','text',false],['date','측정일자','2026-12-02','text',true],
-    ['manager','담당자','예: 신현준, 서현정','text',false],['vehicle','비고(이동차) *','예: 수도권1','text',false],
+    ['manager','담당자','예: 홍길동, 김철수','text',false],['vehicle','비고(이동차) *','예: 수도권1','text',false],
     ['sido','시도','예: 경기도','text',true],['sigungu','시군구','예: 시흥시','text',true],
     ['category','측정지점(대분류)','예: 국가·일반','text',true],['complex','측정지점(소분류) · 산단명','예: 시화','text',true],
     ['site','측정지점(사업장)','','text',true],['industry','주요업종','','text',true],['facilityCount','사업장 수','숫자','text',true]
@@ -82,7 +82,7 @@
       const m=ready();if(!m)return;
       const bytes=XLSX.write(MamoResultSheet.workbook(XLSX,m),{bookType:'xlsx',type:'array'});
       const name=String(value('complex')||'미기록').trim().replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').slice(0,60);
-      download(new Blob([bytes],{type:XLSX_TYPE}),`MAMO_양식1_이동차_${(m.info[2]||'').replace(/-/g,'')}_${name}.xlsx`);
+      download(new Blob([bytes],{type:XLSX_TYPE}),`대기오염분석_양식1_이동차_${(m.info[2]||'').replace(/-/g,'')}_${name}.xlsx`);
       render('✔ 엑셀을 저장했습니다(다운로드 폴더). 7행을 복사해 실적 파일에 붙여넣으면 N열 수식도 맞춰집니다.');
     };
     byId('btnResultSheetSave').onclick=async()=>{
