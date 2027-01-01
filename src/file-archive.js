@@ -26,8 +26,9 @@
   function headCells(columns,sort){
     return columns.map(c=>c.key?`<th scope="col"${c.cls?` class="${c.cls}"`:''} aria-sort="${sort.key===c.key?(sort.direction>0?'ascending':'descending'):'none'}"><button type="button" class="sortButton" data-sort="${c.key}" title="${esc(c.label)} 기준 정렬">${esc(c.label)}<span aria-hidden="true">${sort.key===c.key?(sort.direction>0?' ▲':' ▼'):''}</span></button></th>`:`<th scope="col"${c.cls?` class="${c.cls}"`:''}${c.aria?` aria-label="${esc(c.aria)}"`:''}>${c.html||esc(c.label||'')}</th>`).join('');
   }
-  /** startHost: start screen (before any file), exportHost: 결과 저장 panel, open(file): reopen a stored file in the app, notify(text, persistent). */
-  function mount({startHost,exportHost,open,notify,parse,download}){
+  /** startHost: start screen (before any file), exportHost: 결과 저장 panel, open(file): reopen a stored file in the app, notify(text, persistent),
+      parse(file): 측정 파일 → {points,chemicals,units,rawRows}, stats: MamoStatsWorkspace.mount(...). */
+  function mount({startHost,exportHost,open,notify,parse,stats}){
     const byId=id=>document.getElementById(id);
     startHost.insertAdjacentHTML('beforeend','<button class="btn" id="btnFileArchiveStart" type="button" hidden>📁 저장된 측정 파일 불러오기</button>');
     exportHost.insertAdjacentHTML('afterbegin','<section class="card" id="fileArchiveCard" hidden><h3>측정 파일 보관함</h3><p class="hint">올린 측정 파일은 자동으로 보관됩니다. 보관함에서 다시 불러오거나 삭제하고, 여러 파일을 골라 통계를 볼 수 있습니다. 우리 기관 파일만 표시합니다(마스터는 전체).</p><button id="btnFileArchive" class="btn primary fullButton" type="button">보관함 열기</button></section>');
@@ -35,14 +36,7 @@
       <div class="resultDbFilter"><label>파일명 검색<input type="search" id="fileArchiveSearch" placeholder="예: 시화, 261202" autocomplete="off"></label><button class="btn" type="button" id="btnFileArchiveReload">새로고침</button></div>
       <p class="hint" id="fileArchiveStatus" role="status" aria-live="polite"></p>
       <div class="resultDbTableWrap"><table class="resultDbTable"><thead><tr id="fileArchiveHead"></tr></thead><tbody id="fileArchiveRows"></tbody></table></div>
-      <p class="hint">측정일은 파일명 앞의 날짜(예: 261202_김포 일반 상마)에서 읽습니다. 열 제목을 누르면 그 기준으로 정렬합니다. 같은 내용의 파일은 한 번만 보관되며, 삭제한 파일은 되돌릴 수 없습니다(누적 결과 DB에 저장한 결과 행은 따로 남습니다).</p><div class="dialogFooter"><button class="btn" type="button" id="btnFileArchiveDelete" disabled>선택 삭제</button><button class="btn primary" type="button" id="btnFileArchiveStats" disabled>선택 파일 통계 분석</button></div></dialog>
-      <dialog id="fileStatsDialog" aria-labelledby="fileStatsTitle"><div class="dialogHeader"><h2 id="fileStatsTitle">보관 파일 통계 분석</h2><button class="btn" type="button" id="btnCloseFileStats">닫기</button></div>
-      <div class="fileStatsCards" id="fileStatsCards"></div>
-      <div class="resultDbFilter"><div class="resultDbQuick" role="group" aria-label="보는 기준" id="fileStatsKeys"></div></div>
-      <p class="hint" id="fileStatsStatus" role="status" aria-live="polite"></p>
-      <div class="resultDbTableWrap"><table class="resultDbTable fileStatsTable"><thead><tr id="fileStatsHead"></tr></thead><tbody id="fileStatsRows"></tbody></table></div>
-      <p class="hint">통계는 묶음 안 모든 측정 지점의 합산농도로 계산합니다(0·음수·빈값 제외). 상위 10% 기준은 90백분위 값입니다. 산단·지역·측정일은 파일명과 측정 좌표로 추정한 값이며, 스크리닝용 참고 통계입니다. 열 제목을 누르면 정렬합니다.</p>
-      <div class="dialogFooter"><button class="btn" type="button" id="btnFileStatsCsv" disabled>CSV 저장</button></div></dialog>`);
+      <p class="hint">측정일은 파일명 앞의 날짜(예: 261202_김포 일반 상마)에서 읽습니다. 열 제목을 누르면 그 기준으로 정렬합니다. 같은 내용의 파일은 한 번만 보관되며, 삭제한 파일은 되돌릴 수 없습니다(누적 결과 DB에 저장한 결과 행은 따로 남습니다).</p><div class="dialogFooter"><button class="btn" type="button" id="btnFileArchiveDelete" disabled>선택 삭제</button><button class="btn primary" type="button" id="btnFileArchiveStats" disabled>선택 파일 통계 분석</button></div></dialog>`);
     const dialog=byId('fileArchiveDialog'),status=byId('fileArchiveStatus'),tbody=byId('fileArchiveRows'),search=byId('fileArchiveSearch');
     let files=[],master=false,busy=false,enabled=false,loadToken=0;
     const picked=new Set();
@@ -57,92 +51,29 @@
     ];
 
     /* ---------- 통계 분석 ---------- */
-    const statsDialog=byId('fileStatsDialog'),statsStatus=byId('fileStatsStatus'),summaryCache=new Map(),f1=MamoArchiveStats.fixed;
-    const VIEWS=[...MamoArchiveStats.KEYS,['component','성분별']];
-    let statsList=[],statsKey='complex',statsRows=[],statsSort=null,statsNote='',placeIndex=null,statsToken=0;
+    const summaryCache=new Map();let placeIndex=null;
     function index(){
       if(placeIndex)return placeIndex;
       try{placeIndex=MamoNameDraft.buildIndex(JSON.parse(document.getElementById('facData')?.textContent||'{}'));}catch{placeIndex=[];}
       return placeIndex;
     }
-    const num=v=>v===null||v===undefined?'-':f1(v);
-    const bar=(value,peak)=>`<span class="fileStatsBar" style="width:${peak&&value?Math.max(2,Math.round(value/peak*100)):0}%"></span><b>${num(value)}</b>`;
-    function statsColumns(label){
-      if(statsKey==='component')return [
-        {key:'name',label:'성분',get:r=>r.name,cell:r=>esc(r.name),cls:'fileArchiveName'},
-        {key:'mean',label:'평균 (ppb)',get:r=>r.mean,cell:(r,peak)=>bar(r.mean,peak),cls:'fileStatsMean'},
-        {key:'max',label:'최고 (ppb)',get:r=>r.max,cell:r=>num(r.max),cls:'num'},
-        {key:'detected',label:'검출 지점',get:r=>r.detected,cell:r=>r.detected,cls:'num'},
-        {key:'rate',label:'검출률',get:r=>r.rate,cell:r=>r.rate===null?'-':f1(r.rate*100)+'%',cls:'num'},
-        {key:'files',label:'파일',get:r=>r.files,cell:r=>r.files,cls:'num'}];
-      return [
-        {key:'label',label,get:r=>r.label,cell:r=>esc(r.label),cls:'fileArchiveName'},
-        {key:'files',label:'파일',get:r=>r.files,cell:r=>r.files,cls:'num'},
-        {key:'points',label:'지점',get:r=>r.points,cell:r=>r.points,cls:'num'},
-        {key:'mean',label:'합산농도 평균 (ppb)',get:r=>r.mean,cell:(r,peak)=>bar(r.mean,peak),cls:'fileStatsMean'},
-        {key:'sd',label:'표준편차',get:r=>r.sd,cell:r=>num(r.sd),cls:'num'},
-        {key:'median',label:'중앙값',get:r=>r.median,cell:r=>num(r.median),cls:'num'},
-        {key:'p90',label:'상위 10% 기준',get:r=>r.p90,cell:r=>num(r.p90),cls:'num'},
-        {key:'max',label:'최고 (ppb)',get:r=>r.max,cell:r=>num(r.max),cls:'num'},
-        {key:'from',label:'측정일',get:r=>r.from,cell:r=>r.from?esc(r.from===r.to?r.from:r.from+' ~ '+r.to):'미기록'},
-        {label:'주요 성분 (평균 ppb)',cell:r=>r.top.map(c=>esc(c.name)+' '+f1(c.mean)).join(' · ')||'-'}];
-    }
-    function renderCards(){
-      const o=MamoArchiveStats.overall(statsList);
-      const card=(k,v,sub='')=>`<div class="stat"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>${sub?`<div class="fileStatsSub" title="${esc(sub)}">${esc(sub)}</div>`:''}</div>`;
-      byId('fileStatsCards').innerHTML=statsList.length?[
-        card('파일 · 측정 지점',`${o.files}개 · ${o.points.toLocaleString('ko-KR')}개`,o.from?(o.from===o.to?o.from:`${o.from} ~ ${o.to}`):'측정일 미기록'),
-        card('전체 평균 (ppb)',num(o.mean),'표준편차 '+num(o.sd)),
-        card('중앙값 (ppb)',num(o.median)),
-        card('상위 10% 기준 (ppb)',num(o.p90),'90백분위'),
-        card('최고 (ppb)',num(o.max),o.maxFile||'')].join(''):'';
-    }
-    function renderStats(){
-      const viewLabel=VIEWS.find(([key])=>key===statsKey)[1],label=viewLabel.replace(/별$/,'');
-      byId('fileStatsKeys').querySelectorAll('button').forEach(button=>{const on=button.dataset.key===statsKey;button.classList.toggle('primary',on);button.setAttribute('aria-pressed',String(on));});
-      const columns=statsColumns(label);
-      statsRows=statsKey==='component'?MamoArchiveStats.components(statsList):MamoArchiveStats.group(statsList,statsKey);
-      if(statsSort){const column=columns.find(c=>c.key===statsSort.key);if(column)statsRows=sortBy(statsRows,column.get,statsSort.direction);}
-      byId('fileStatsHead').innerHTML=headCells(columns,statsSort||{});
-      const peak=statsRows.reduce((m,r)=>Math.max(m,r.mean??0),0);
-      byId('fileStatsRows').innerHTML=statsRows.map(r=>`<tr>${columns.map(c=>`<td${c.cls?` class="${c.cls}"`:''}${c.cls==='fileArchiveName'?` title="${c.cell(r)}"`:''}>${c.cell(r,peak)}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${columns.length}" class="resultDbEmpty">분석할 자료가 없습니다.</td></tr>`;
-      statsStatus.textContent=`${label} ${statsRows.length}${statsKey==='component'?'종':'묶음'}${statsSort?'':statsKey==='month'||statsKey==='date'?' · 날짜순':' · 평균 높은 순'}${statsNote}`;
-      byId('btnFileStatsCsv').disabled=!statsRows.length;
-    }
-    byId('fileStatsKeys').innerHTML=VIEWS.map(([key,label])=>`<button class="btn" type="button" data-key="${key}">${esc(label)}</button>`).join('');
     async function analyze(ids){
-      const token=++statsToken,failed=[];statsList=[];statsNote='';statsSort=null;byId('fileStatsRows').innerHTML='';byId('fileStatsCards').innerHTML='';byId('btnFileStatsCsv').disabled=true;statsDialog.showModal();
+      const failed=[],list=[],session=stats.open(`보관 파일 ${ids.length}개`);
       for(let i=0;i<ids.length;i++){
-        if(token!==statsToken||!statsDialog.open)return;
-        statsStatus.textContent=`파일을 읽는 중… (${i+1}/${ids.length})`;
+        if(!stats.progress(session,`파일을 읽는 중… (${i+1}/${ids.length})`))return;
         let summary=summaryCache.get(ids[i]);
         if(!summary){
           const name=files.find(f=>f.id===ids[i])?.filename||ids[i];
           try{
             const {file}=await api('GET',{query:'?id='+encodeURIComponent(ids[i])});
-            const parsed=await parse(new File([fromBase64(file.contentBase64)],file.filename,{type:'text/plain'}));
-            summary=MamoArchiveStats.summarizeFile({id:ids[i],filename:file.filename,points:parsed.points,chemicals:parsed.chemicals,index:index()});
+            summary=MamoArchiveStats.summarizeFile({id:ids[i],filename:file.filename,index:index(),...await parse(new File([fromBase64(file.contentBase64)],file.filename,{type:'text/plain'}))});
             summaryCache.set(ids[i],summary);
-          }catch(error){failed.push(name);continue;}
+          }catch{failed.push(name);continue;}
         }
-        statsList.push(summary);
+        list.push(summary);
       }
-      if(token!==statsToken)return;
-      statsNote=failed.length?` · 읽지 못해 제외한 파일 ${failed.length}개: ${failed.slice(0,3).join(', ')}${failed.length>3?' 등':''}`:'';
-      renderCards();renderStats();
+      stats.show(session,list,failed.length?` · 읽지 못해 제외한 파일 ${failed.length}개: ${failed.slice(0,3).join(', ')}${failed.length>3?' 등':''}`:'');
     }
-    byId('fileStatsKeys').addEventListener('click',event=>{const button=event.target.closest('button[data-key]');if(!button)return;statsKey=button.dataset.key;statsSort=null;renderStats();});
-    byId('fileStatsHead').addEventListener('click',event=>{
-      const button=event.target.closest('button[data-sort]');if(!button)return;const key=button.dataset.sort;
-      // First click: numbers high→low, text A→Z; clicking again reverses.
-      statsSort=statsSort?.key===key?{key,direction:-statsSort.direction}:{key,direction:key==='label'||key==='name'||key==='from'?1:-1};renderStats();
-    });
-    byId('btnCloseFileStats').onclick=()=>statsDialog.close();
-    byId('btnFileStatsCsv').onclick=()=>{
-      const label=VIEWS.find(([key])=>key===statsKey)[1];
-      const text=statsKey==='component'?MamoArchiveStats.componentsCsv(statsRows):MamoArchiveStats.csv(statsRows,label.replace(/별$/,''));
-      download(new Blob(['﻿'+text],{type:'text/csv;charset=utf-8'}),`대기오염분석_보관파일_통계_${label}_${new Date(Date.now()+9*3600e3).toISOString().slice(0,10).replace(/-/g,'')}.csv`);
-    };
 
     /* ---------- 보관함 목록 ---------- */
     function visible(){
@@ -226,7 +157,7 @@
     byId('btnFileArchiveDelete').onclick=()=>{const all=pickedFiles(),mine=all.filter(f=>f.mine).map(f=>f.id);remove(mine,all.length-mine.length);};
     function setEnabled(on){
       enabled=Boolean(on);byId('fileArchiveCard').hidden=!enabled;byId('btnFileArchiveStart').hidden=!enabled;
-      if(!enabled){files=[];picked.clear();sort={...DEFAULT_SORT};tbody.innerHTML='';status.textContent='';summaryCache.clear();++statsToken;if(statsDialog.open)statsDialog.close();if(dialog.open)dialog.close();}
+      if(!enabled){files=[];picked.clear();sort={...DEFAULT_SORT};tbody.innerHTML='';status.textContent='';summaryCache.clear();stats.close();if(dialog.open)dialog.close();}
     }
     return {
       setEnabled,
@@ -244,5 +175,5 @@
       open:show
     };
   }
-  globalThis.MamoFileArchive={mount,toBase64,fromBase64,sortBy};
+  globalThis.MamoFileArchive={mount,toBase64,fromBase64,sortBy,headCells};
 })();

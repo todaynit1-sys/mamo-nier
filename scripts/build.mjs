@@ -16,21 +16,10 @@ await fs.writeFile(path.join(root, 'INDEX~1.HTM'), html);
 html = html.replace(/<link[^>]*data-research-source[^>]*>/g, '')
   .replace(/<script[^>]*data-research-source[^>]*><\/script>/g, '');
 const css = await fs.readFile(path.join(root, 'src', 'research.css'), 'utf8');
-const ui = (await fs.readFile(path.join(root, 'src', 'research-archive.js'), 'utf8')) + '\n' +
-  (await fs.readFile(path.join(root, 'src', 'facility-data.js'), 'utf8')) + '\n' +
-  (await fs.readFile(path.join(root, 'src', 'ofp.js'), 'utf8')) + '\n' +
-  (await fs.readFile(path.join(root, 'src', 'weather.js'), 'utf8')) + '\n' +
-  (await fs.readFile(path.join(root, 'src', 'field-report.js'), 'utf8')) + '\n' +
-  (await fs.readFile(path.join(root, 'src', 'result-sheet.js'), 'utf8')) + '\n' +
-  (await fs.readFile(path.join(root, 'src', 'result-db.js'), 'utf8')) + '\n' +
-  (await fs.readFile(path.join(root, 'src', 'file-archive.js'), 'utf8')) + '\n' +
-  (await fs.readFile(path.join(root, 'src', 'name-draft.js'), 'utf8')) + '\n' +
-  (await fs.readFile(path.join(root, 'src', 'archive-stats.js'), 'utf8')) + '\n' +
-  (await fs.readFile(path.join(root, 'src', 'result-workspace.js'), 'utf8')) + '\n' +
-  (await fs.readFile(path.join(root, 'src', 'field-report-workspace.js'), 'utf8')) + '\n' +
-  (await fs.readFile(path.join(root, 'src', 'tracking.js'), 'utf8')) + '\n' +
-  (await fs.readFile(path.join(root, 'src', 'tracking-workspace.js'), 'utf8')) + '\n' +
-  (await fs.readFile(path.join(root, 'src', 'research.js'), 'utf8'));
+// The same files, in the same order, as the data-research-source tags in index.html.
+const modules = ['research-archive', 'facility-data', 'coefficients', 'impact', 'weather', 'field-report', 'result-sheet', 'result-db', 'file-archive',
+  'name-draft', 'archive-stats', 'stats-workspace', 'result-workspace', 'field-report-workspace', 'tracking', 'tracking-workspace', 'research'];
+const ui = (await Promise.all(modules.map(name => fs.readFile(path.join(root, 'src', name + '.js'), 'utf8')))).join('\n');
 const { code } = await minify(ui, { compress: true, mangle: true, format: { comments: false }, sourceMap: false });
 const hash = crypto.createHash('sha256').update(code).digest('hex').slice(0, 12);
 const sha = value => crypto.createHash('sha256').update(value).digest('hex');

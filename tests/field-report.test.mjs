@@ -19,7 +19,7 @@ test('automatic inspection notes select threshold ties but include only location
   assert.equal(text,'경기도 시험시 시험로 부근 고농도 측정지점 확인\n경기도 시험시 검증동 부근 고농도 측정지점 확인');
   const report=field.buildModel({snapshot:shot,points,chemicals:['Benzene'],units:{Benzene:'ppb'},fields:{...fields,notes:text}});
   for(const line of text.split('\n')){assert.ok(field.preview(report,'data:image/png;base64,AA==').includes(line));assert.ok(field.documentXml(report,{width:1000,height:500}).includes(line));}
-  shot.meta.measurement.component='OFP 상대지수';shot.meta.measurement.unit='ppb·MIR';
+  shot.meta.measurement.component='오존 생성잠재량(OFP)';shot.meta.measurement.unit='µg O₃/m³';
   assert.equal(field.suggestedNotes(field.notePlan(shot)),'주소 미확인 지점 고농도 측정지점 확인');
   assert.equal(field.suggestedNotes(plan,['경기도 시험시 시험로 12','경기도 시험시 시험로 12']),'경기도 시험시 시험로 12 부근 고농도 측정지점 확인');
 });
@@ -36,10 +36,10 @@ test('statistics include valid zeros, exclude absent cells and use sample n-1 de
   assert.equal(field.statistics([5]).sd,null);assert.equal(field.statistics([]).mean,null);assert.equal(field.statistics([-5,-2]).max,-2);
 });
 test('field report uses the full original concentration series even when the map is OFP-filtered',()=>{
-  const source={...meta,ofp:{active:true},measurement:{...meta.measurement,component:'OFP 상대지수',unit:'ppb·MIR',count:1}};
+  const source={...meta,impact:{active:'ofp'},measurement:{...meta.measurement,component:'오존 생성잠재량(OFP)',unit:'µg O₃/m³',count:1}};
   const report=field.buildModel({snapshot:{meta:source},points,chemicals:['Benzene'],units:{Benzene:'ppb'},fields});
   assert.equal(report.pointCount,2);assert.equal(report.stats[0].mean,5);assert.equal(report.stats[0].unit,'ppb');
-  assert.match(field.preview(report,'data:image/png;base64,AA=='),/지도는 OFP 상대지수이며 아래 표는 원본 성분 농도/);
+  assert.match(field.preview(report,'data:image/png;base64,AA=='),/지도는 오존 생성잠재량\(OFP\)이며 아래 표는 원본 성분 농도/);
 });
 test('Word model freezes input fields and metadata independently of later app changes',()=>{
   const shot=JSON.parse(JSON.stringify(meta)),inputs=JSON.parse(JSON.stringify(fields));
