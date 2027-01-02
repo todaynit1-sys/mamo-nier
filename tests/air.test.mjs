@@ -45,6 +45,14 @@ test('밤샘 측정은 다음 날로 잇고, 하루를 넘거나 날짜를 모�
   const unreadable=air.measuringTime([{time:'오전'},{time:'10:00:00'}],'2026-12-02');assert.deepEqual(unreadable.dates,['2026-12-02']);assert.deepEqual(unreadable.hours,[]);
   assert.throws(()=>air.measuringTime([{time:'2026-12-01 09:00'},{time:'2026-12-02 10:00'}],null),{code:'range-too-long'});
 });
+test('지점마다의 측정 시각: 시각 열의 날짜를 먼저 쓰고, 하나라도 읽을 수 없으면 모두 비운다',()=>{
+  const times=(...list)=>list.map(time=>({time}));
+  assert.deepEqual(air.pointTimes(times('2026-12-02 10:05:30','2026-12-02 10:04:00'),'2026-01-01'),{source:'time',at:[at('2026-12-02T10:05:00'),at('2026-12-02T10:04:00')]});
+  assert.deepEqual(air.pointTimes(times('23:59:10','00:00:20','00:01'),'2026-12-31'),{source:'date',at:[at('2026-12-31T23:59:00'),at('2027-01-01T00:00:00'),at('2027-01-01T00:01:00')]});
+  // 몇 초씩 뒤섞인 시각은 다음 날로 넘기지 않는다.
+  assert.deepEqual(air.pointTimes(times('10:05:00','10:04:50'),'2026-12-02').at,[at('2026-12-02T10:05:00'),at('2026-12-02T10:04:00')]);
+  for(const [list,date] of [[['10:05',''],'2026-12-02'],[['10:05'],null],[['10:05'],'2026-02-30'],[['2026-12-02 10:05','10:06'],null]])assert.deepEqual(air.pointTimes(times(...list),date),{source:null,at:list.map(()=>null)});
+});
 test('측정소 목록: 글자로 된 좌표를 읽고, 좌표가 없으면 빼고, 이름이 겹치면 표시한다',()=>{
   const list=air.stationList([...STATIONS,{stationName:'좌표없음',dmX:'',dmY:''},{...STATIONS[1],stationName:'가상반월'}]);
   assert.equal(list.length,STATIONS.length+1);assert.deepEqual([list[0].lat,list[0].lon],[37.34,126.74]);

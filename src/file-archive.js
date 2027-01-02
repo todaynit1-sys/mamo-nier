@@ -27,16 +27,16 @@
     return columns.map(c=>c.key?`<th scope="col"${c.cls?` class="${c.cls}"`:''} aria-sort="${sort.key===c.key?(sort.direction>0?'ascending':'descending'):'none'}"><button type="button" class="sortButton" data-sort="${c.key}" title="${esc(c.label)} 기준 정렬">${esc(c.label)}<span aria-hidden="true">${sort.key===c.key?(sort.direction>0?' ▲':' ▼'):''}</span></button></th>`:`<th scope="col"${c.cls?` class="${c.cls}"`:''}${c.aria?` aria-label="${esc(c.aria)}"`:''}>${c.html||esc(c.label||'')}</th>`).join('');
   }
   /** startHost: start screen (before any file), exportHost: 결과 저장 panel, open(file): reopen a stored file in the app, notify(text, persistent),
-      parse(file): 측정 파일 → {points,chemicals,units,rawRows}, stats: MamoStatsWorkspace.mount(...). */
-  function mount({startHost,exportHost,open,notify,parse,stats}){
+      parse(file): 측정 파일 → {points,chemicals,units,rawRows}, stats: MamoStatsWorkspace.mount(...), wind: MamoPolarWorkspace.mount(...). */
+  function mount({startHost,exportHost,open,notify,parse,stats,wind}){
     const byId=id=>document.getElementById(id);
     startHost.insertAdjacentHTML('beforeend','<button class="btn" id="btnFileArchiveStart" type="button" hidden>📁 저장된 측정 파일 불러오기</button>');
-    exportHost.insertAdjacentHTML('afterbegin','<section class="card" id="fileArchiveCard" hidden><h3>측정 파일 보관함</h3><p class="hint">올린 측정 파일은 자동으로 보관됩니다. 보관함에서 다시 불러오거나 삭제하고, 여러 파일을 골라 통계를 볼 수 있습니다. 우리 기관 파일만 표시합니다(마스터는 전체).</p><button id="btnFileArchive" class="btn primary fullButton" type="button">보관함 열기</button></section>');
+    exportHost.insertAdjacentHTML('afterbegin','<section class="card" id="fileArchiveCard" hidden><h3>측정 파일 보관함</h3><p class="hint">올린 측정 파일은 자동으로 보관됩니다. 보관함에서 다시 불러오거나 삭제하고, 여러 파일을 골라 통계와 폴라플롯을 볼 수 있습니다. 우리 기관 파일만 표시합니다(마스터는 전체).</p><button id="btnFileArchive" class="btn primary fullButton" type="button">보관함 열기</button></section>');
     document.body.insertAdjacentHTML('beforeend',`<dialog id="fileArchiveDialog" aria-labelledby="fileArchiveTitle"><div class="dialogHeader"><h2 id="fileArchiveTitle">측정 파일 보관함</h2><button class="btn" type="button" id="btnCloseFileArchive">닫기</button></div>
       <div class="resultDbFilter"><label>파일명 검색<input type="search" id="fileArchiveSearch" placeholder="예: 시화, 261202" autocomplete="off"></label><button class="btn" type="button" id="btnFileArchiveReload">새로고침</button></div>
       <p class="hint" id="fileArchiveStatus" role="status" aria-live="polite"></p>
       <div class="resultDbTableWrap"><table class="resultDbTable"><thead><tr id="fileArchiveHead"></tr></thead><tbody id="fileArchiveRows"></tbody></table></div>
-      <p class="hint">측정일은 파일명 앞의 날짜(예: 261202_김포 일반 상마)에서 읽습니다. 열 제목을 누르면 그 기준으로 정렬합니다. 같은 내용의 파일은 한 번만 보관되며, 삭제한 파일은 되돌릴 수 없습니다(누적 결과 DB에 저장한 결과 행은 따로 남습니다).</p><div class="dialogFooter"><button class="btn" type="button" id="btnFileArchiveDelete" disabled>선택 삭제</button><button class="btn primary" type="button" id="btnFileArchiveStats" disabled>선택 파일 통계 분석</button></div></dialog>`);
+      <p class="hint">측정일은 파일명 앞의 날짜(예: 261202_김포 일반 상마)에서 읽습니다. 열 제목을 누르면 그 기준으로 정렬합니다. 같은 내용의 파일은 한 번만 보관되며, 삭제한 파일은 되돌릴 수 없습니다(누적 결과 DB에 저장한 결과 행은 따로 남습니다).</p><div class="dialogFooter"><button class="btn" type="button" id="btnFileArchiveDelete" disabled>선택 삭제</button><button class="btn" type="button" id="btnFileArchiveWind" disabled>선택 파일 폴라플롯</button><button class="btn primary" type="button" id="btnFileArchiveStats" disabled>선택 파일 통계 분석</button></div></dialog>`);
     const dialog=byId('fileArchiveDialog'),status=byId('fileArchiveStatus'),tbody=byId('fileArchiveRows'),search=byId('fileArchiveSearch');
     let files=[],master=false,busy=false,enabled=false,loadToken=0;
     const picked=new Set();
@@ -57,6 +57,11 @@
       try{placeIndex=MamoNameDraft.buildIndex(JSON.parse(document.getElementById('facData')?.textContent||'{}'));}catch{placeIndex=[];}
       return placeIndex;
     }
+    /** 보관 파일 하나를 내려받아 해석한다. */
+    async function read(id){
+      const {file}=await api('GET',{query:'?id='+encodeURIComponent(id)});
+      return {id,filename:file.filename,...await parse(new File([fromBase64(file.contentBase64)],file.filename,{type:'text/plain'}))};
+    }
     async function analyze(ids){
       const failed=[],list=[],session=stats.open(`보관 파일 ${ids.length}개`);
       for(let i=0;i<ids.length;i++){
@@ -65,8 +70,7 @@
         if(!summary){
           const name=files.find(f=>f.id===ids[i])?.filename||ids[i];
           try{
-            const {file}=await api('GET',{query:'?id='+encodeURIComponent(ids[i])});
-            summary=MamoArchiveStats.summarizeFile({id:ids[i],filename:file.filename,index:index(),...await parse(new File([fromBase64(file.contentBase64)],file.filename,{type:'text/plain'}))});
+            summary=MamoArchiveStats.summarizeFile({index:index(),...await read(ids[i])});
             summaryCache.set(ids[i],summary);
           }catch{failed.push(name);continue;}
         }
@@ -86,7 +90,7 @@
     function controls(){
       const all=pickedFiles(),mine=all.filter(f=>f.mine).length;
       byId('btnFileArchiveDelete').disabled=busy||!mine;byId('btnFileArchiveDelete').textContent=mine?`선택 삭제 (${mine})`:'선택 삭제';
-      byId('btnFileArchiveStats').disabled=busy||!all.length;byId('btnFileArchiveStats').textContent=all.length?`선택 파일 통계 분석 (${all.length})`:'선택 파일 통계 분석';
+      for(const [id,label] of [['btnFileArchiveWind','선택 파일 폴라플롯'],['btnFileArchiveStats','선택 파일 통계 분석']]){byId(id).disabled=busy||!all.length;byId(id).textContent=all.length?`${label} (${all.length})`:label;}
       tbody.querySelectorAll('button').forEach(button=>button.disabled=busy);
       const boxes=[...tbody.querySelectorAll('input[data-id]')],head=byId('fileArchiveAll');
       if(head){const on=boxes.filter(b=>b.checked).length;head.checked=boxes.length>0&&on===boxes.length;head.indeterminate=on>0&&on<boxes.length;}
@@ -146,14 +150,17 @@
       }catch(error){status.textContent='불러오지 못했습니다. '+error.message;}
       finally{busy=false;controls();}
     });
-    byId('btnFileArchiveStats').onclick=()=>{
-      // Analyse in the order shown on screen.
-      const ids=visible().filter(f=>picked.has(f.id)).map(f=>f.id),hidden=pickedFiles().length-ids.length;if(busy)return;
-      if(!ids.length){status.textContent='선택한 파일이 검색 결과에 없습니다. 검색어를 지우거나 다시 선택하세요.';return;}
-      if(ids.length>300){status.textContent='한 번에 300개까지 분석할 수 있습니다. 검색으로 범위를 좁혀 주세요.';return;}
-      if(hidden)status.textContent=`검색 결과에 보이는 ${ids.length}개만 분석합니다(선택했지만 가려진 파일 ${hidden}개 제외).`;
-      analyze(ids);
-    };
+    /** 고른 파일을 화면에 보이는 순서로 돌려준다. 쓸 수 없으면 까닭을 적고 빈 배열. */
+    function chosen(limit){
+      const list=visible().filter(f=>picked.has(f.id)),hidden=pickedFiles().length-list.length;if(busy)return [];
+      if(!list.length){status.textContent='선택한 파일이 검색 결과에 없습니다. 검색어를 지우거나 다시 선택하세요.';return [];}
+      if(list.length>limit){status.textContent=`한 번에 ${limit}개까지 분석할 수 있습니다. 검색으로 범위를 좁혀 주세요.`;return [];}
+      if(hidden)status.textContent=`검색 결과에 보이는 ${list.length}개만 분석합니다(선택했지만 가려진 파일 ${hidden}개 제외).`;
+      return list;
+    }
+    byId('btnFileArchiveStats').onclick=()=>{const list=chosen(300);if(list.length)analyze(list.map(f=>f.id));};
+    // 파일마다 기상청을 한 번 이상 조회하므로 통계보다 적게 받는다.
+    byId('btnFileArchiveWind').onclick=()=>{const list=chosen(100);if(list.length)wind.openFiles(list,read);};
     byId('btnFileArchiveDelete').onclick=()=>{const all=pickedFiles(),mine=all.filter(f=>f.mine).map(f=>f.id);remove(mine,all.length-mine.length);};
     function setEnabled(on){
       enabled=Boolean(on);byId('fileArchiveCard').hidden=!enabled;byId('btnFileArchiveStart').hidden=!enabled;

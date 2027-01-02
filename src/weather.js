@@ -42,21 +42,39 @@
     if([401,403].includes(upstreamCode)||/활용\s*신청|인증\s*(실패|오류|키)|인증되지|unauthorized|forbidden/i.test(text))throw fail('kma-auth','기상청 인증키 또는 AWS 활용신청 상태를 확인해야 합니다.');
     if(json||/<html|<!doctype/i.test(text))throw fail('upstream-format','기상청 관측 표 대신 오류 응답을 받았습니다.',true);
     if(/#\s*(?:ERROR|FAIL)|서비스.*(?:중단|오류)/i.test(text))throw fail('upstream-format','기상청 관측 서비스에서 오류를 반환했습니다.',true);
-    let wdIndex=2,wsIndex=3;const records=[];
+    let wdIndex=2,wsIndex=3,wd10Index=-1,ws10Index=-1;const records=[],minutes=[];
+    // 결측(-99 등)이면 null. 풍향 360°는 0°로 적는다.
+    const windAt=(cells,wdAt,wsAt)=>{const wd=Number(cells[wdAt]),ws=Number(cells[wsAt]);return !Number.isFinite(wd)||wd<0||wd>360||!Number.isFinite(ws)||ws<0||ws>=100?null:{wd:wd===360?0:wd,ws};};
     for(const raw of text.split(/\r?\n/)){
       const line=raw.trim();if(!line)continue;
-      if(line.startsWith('#')){const columns=line.replace(/^#+\s*/,'').split(/[\s,]+/);if(columns.includes('WD1')&&columns.includes('WS1')){wdIndex=columns.indexOf('WD1');wsIndex=columns.indexOf('WS1');}continue;}
+      if(line.startsWith('#')){const columns=line.replace(/^#+\s*/,'').split(/[\s,]+/);if(columns.includes('WD1')&&columns.includes('WS1')){wdIndex=columns.indexOf('WD1');wsIndex=columns.indexOf('WS1');wd10Index=columns.indexOf('WD10');ws10Index=columns.indexOf('WS10');}continue;}
       const cells=line.split(/[\s,]+/);if(!/^\d{12}$/.test(cells[0]))continue;
       if(Number(cells[1])!==Number(stn)||cells[0]<tm1||cells[0]>tm2)continue;
-      const wd=Number(cells[wdIndex]),ws=Number(cells[wsIndex]);
+      const ten=wd10Index<0||ws10Index<0?null:windAt(cells,wd10Index,ws10Index);if(ten)minutes.push({time:cells[0],...ten});
       // Missing 1-minute means must not be replaced by 10-minute means or gusts.
-      if(!Number.isFinite(wd)||wd<0||wd>360||!Number.isFinite(ws)||ws<0||ws>=100)continue;
-      records.push({time:cells[0],wd:wd===360?0:wd,ws});
+      const one=windAt(cells,wdIndex,wsIndex);if(one)records.push({time:cells[0],...one});
     }
     if(!records.length){if(!/^\s*#/m.test(text)&&!/^\d{12}\s/m.test(text))throw fail('upstream-format','기상청 응답 형식을 확인할 수 없습니다.',true);return null;}
     let x=0,y=0,speed=0;for(const row of records){const radians=row.wd*Math.PI/180;x+=row.ws*Math.sin(radians);y+=row.ws*Math.cos(radians);speed+=row.ws;}
     const wind={wd:Math.round((Math.atan2(x,y)*180/Math.PI+360)%360)%360,ws:Number((speed/records.length).toFixed(1)),n:records.length};
-    return {wind,observedStart:records[0].time,observedEnd:records.at(-1).time,windDefinition:'WD1/WS1 · 풍속 가중 벡터 풍향 / 산술 평균 풍속'};
+    return {wind,observedStart:records[0].time,observedEnd:records.at(-1).time,windDefinition:'WD1/WS1 · 풍속 가중 벡터 풍향 / 산술 평균 풍속',
+      // 분마다의 10분 평균 바람(WD10/WS10). 시각별로 바람을 붙이는 그림에만 쓰고 위의 평균에는 섞지 않는다.
+      minutes};
+  }
+  /** 관측소를 차례로 물어 10분 평균 바람이 있는 첫 곳을 돌려준다. load(station)은 /api/kma의 응답을 준다.
+      인증·한도·시각 오류와 두 번 이어진 연결 오류는 다른 관측소를 물어도 같으므로 바로 멈춘다. */
+  async function firstMinutes(stations,load){
+    let broken=0,last=null;
+    for(const station of stations){
+      let result;
+      try{result=await load(station);}catch(error){
+        if(error.name==='AbortError'||['kma-auth','kma-rate-limit','invalid-time','future-time','range-too-long'].includes(error.code)||++broken>1)throw error;
+        last=error;continue;
+      }
+      broken=0;const minutes=result.observation?.minutes||[];
+      if(minutes.length)return {station,minutes,retrievedISO:result.retrievedISO};
+    }
+    throw last||fail('no-data',`가까운 기상청 관측소 ${stations.length}곳에 그 시간의 바람 값이 없습니다.`);
   }
   async function request({stn,tm1,tm2,key,signal,fetchImpl=globalThis.fetch}){
     const controller=new AbortController(),abort=()=>controller.abort();
@@ -77,5 +95,5 @@
       return result;
     }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}
   }
-  return {WeatherError,fail,minuteValue,measurementMinute,measurementRange,validateRange,parseAws,request};
+  return {WeatherError,fail,minuteValue,minuteText:ms=>kstMinute(new Date(ms)),measurementMinute,measurementRange,validateRange,parseAws,firstMinutes,request};
 });

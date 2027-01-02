@@ -82,3 +82,8 @@ test('quality records count PM missing cells and distinguish PM from VOC policy'
   assert.doesNotMatch(quality.missingValuePolicy,/TVOC|성분 합/);
   assert.deepEqual(Array.from(scope.concentrationFields(['Time','Benzene(ppb)','TVOC(ppb)'],'voc')),['Benzene(ppb)','TVOC(ppb)']);
 });
+test('시작 화면에서 숨은 지도는 옮기지 않는다(옮기면 오류가 나 새 분석 뒤의 예시가 열리지 않는다)',async()=>{
+  const line=(await fs.readFile(new URL('../src/research.js',import.meta.url),'utf8')).match(/const originalEnsure=ensureFacVisible;[^\n]+/)[0];
+  const scope=vm.createContext({width:0,moved:0});vm.runInContext(`let ensureFacVisible=()=>{moved++;};const byId=()=>({clientWidth:width});${line}`,scope);
+  vm.runInContext('ensureFacVisible()',scope);assert.equal(scope.moved,0);scope.width=800;vm.runInContext('ensureFacVisible()',scope);assert.equal(scope.moved,1);
+});

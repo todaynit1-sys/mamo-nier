@@ -26,6 +26,24 @@ test('WD1/WS1 wind averages wrap north correctly and never substitute ten-minute
   assert.equal(weather.parseAws(table,{stn:119,...range}),null);
   assert.equal(weather.parseAws('# header\n202606011436 112 -99 -99 200 10 20 3',{stn:112,...range}),null);
 });
+test('분마다의 10분 평균은 WD10/WS10 열에서만 읽고, 그 열이 없거나 결측이면 비워 둔다',()=>{
+  assert.deepEqual(weather.parseAws(table,{stn:112,...range}).minutes,[{time:'202606011434',wd:350,ws:2},{time:'202606011435',wd:10,ws:2},{time:'202606011436',wd:20,ws:3}]);
+  // 기상청이 실제로 보내는 열 순서와 단위 줄(2026-12-29 시흥 응답의 머리글)
+  const real='#START7777\n# YYMMDDHHMI   STN    WD1    WS1    WDS    WSS   WD10   WS10     TA     RE RN-15m RN-60m RN-12H RN-DAY     HM     PA     PS     TD\n#        KST    ID    deg    m/s    deg    m/s    deg    m/s      C      1     mm     mm     mm     mm      %    hPa    hPa      C\n202606011434   112  297.8    0.5  321.3    0.6  360.0    0.1   -8.6    0.0    0.0    0.0    0.0    0.0   71.0 1020.0 1026.0  -13.0\n202606011435   112  290.0    0.4  321.3    0.6  -99.9  -99.9   -8.6    0.0    0.0    0.0    0.0    0.0   71.0 1020.0 1026.0  -13.0\n#7777END';
+  const parsed=weather.parseAws(real,{stn:112,...range});assert.deepEqual(parsed.minutes,[{time:'202606011434',wd:0,ws:.1}]);assert.equal(parsed.wind.n,2);
+  assert.deepEqual(weather.parseAws('# YYMMDDHHMI STN WD1 WS1\n202606011434 112 270 2',{stn:112,...range}).minutes,[]);
+});
+test('10분 평균이 있는 가장 가까운 관측소를 고르고, 물어도 소용없는 오류면 바로 멈춘다',async()=>{
+  const stations=[1,2,3,4].map(stn=>({stn})),minutes=[{time:'202606011434',wd:1,ws:1}],asked=[];
+  const ask=answers=>{asked.length=0;return weather.firstMinutes(stations,async({stn})=>{asked.push(stn);const answer=answers[stn-1];if(answer instanceof Error)throw answer;return {retrievedISO:'t',observation:answer};});};
+  const down=()=>weather.fail('upstream-network','연결 실패',true);
+  assert.deepEqual(await ask([null,{minutes:[]},{minutes}]),{station:{stn:3},minutes,retrievedISO:'t'});
+  assert.equal((await ask([down(),{minutes}])).station.stn,2);
+  await assert.rejects(ask([down(),down(),{minutes}]),{code:'upstream-network'});assert.deepEqual(asked,[1,2]);
+  await assert.rejects(ask([weather.fail('kma-auth','키'),{minutes}]),{code:'kma-auth'});assert.deepEqual(asked,[1]);
+  await assert.rejects(ask([Object.assign(new Error('멈춤'),{name:'AbortError'}),{minutes}]),{name:'AbortError'});
+  await assert.rejects(ask([null,null,null,null]),{code:'no-data'});await assert.rejects(ask([null,down(),null,null]),{code:'upstream-network'});
+});
 test('header-directed parsing keeps calm wind valid and excludes other stations and times',()=>{
   const reordered='# YYMMDDHHMI STN WDS WSS WD1 WS1\n202606011434 112 270 10 360 0\n202606011435 119 270 10 90 5\n202606021434 112 270 10 90 5';
   assert.deepEqual(weather.parseAws(reordered,{stn:112,...range}).wind,{wd:0,ws:0,n:1});

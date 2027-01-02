@@ -43,18 +43,22 @@
     do{hours.push(labelOf(label));label+=HOUR;}while(label-HOUR<to);
     return {source,from,to,hours,dates:[...new Set(hours.map(h=>h.date))]};
   }
-  /** 측정 시간과 겹치는 1시간 값을 고른다. 시각 열에 날짜가 없으면 date를 붙이고, 시각을 읽을 수 없으면 날짜만 쓴다.
-      source: 'time'=시각 열의 날짜, 'date'=따로 받은 날짜, null=날짜를 알 수 없음. */
-  function measuringTime(points,date){
+  /** 지점마다의 측정 시각(분 단위). 시각 열에 날짜가 없으면 date를 붙인다.
+      source: 'time'=시각 열의 날짜, 'date'=따로 받은 날짜, null=알 수 없음(at은 모두 null). */
+  function pointTimes(points,date){
     const stamps=points.map(point=>weather.measurementMinute(point.time));
-    if(stamps.length&&stamps.every(Boolean)){const at=stamps.map(weather.minuteValue).sort((a,b)=>a-b);return span(at[0],at.at(-1),'time');}
-    if(!isDate(date))return {source:null,from:null,to:null,hours:[],dates:[]};
+    if(stamps.length&&stamps.every(Boolean))return {source:'time',at:stamps.map(weather.minuteValue)};
     const clocks=points.map(point=>clock(point.time));
-    if(!clocks.length||clocks.includes(null))return {source:'date',from:null,to:null,hours:[],dates:[date]};
+    if(!isDate(date)||!clocks.length||clocks.includes(null))return {source:null,at:points.map(()=>null)};
     // 밤샘 측정: 시각이 12시간 넘게 되돌아가면 다음 날로 본다.
     let day=0,before=clocks[0];
-    const at=clocks.map(value=>{if(before-value>720)day++;before=value;return dayStart(date)+day*DAY+value*MINUTE;}).sort((a,b)=>a-b);
-    return span(at[0],at.at(-1),'date');
+    return {source:'date',at:clocks.map(value=>{if(before-value>720)day++;before=value;return dayStart(date)+day*DAY+value*MINUTE;})};
+  }
+  /** 측정 시간과 겹치는 1시간 값을 고른다. 시각을 읽을 수 없으면 날짜만 쓴다(source는 pointTimes와 같다). */
+  function measuringTime(points,date){
+    const {source,at}=pointTimes(points,date);
+    if(source)return span(at.reduce((x,y)=>Math.min(x,y)),at.reduce((x,y)=>Math.max(x,y)),source);
+    return isDate(date)?{source:'date',from:null,to:null,hours:[],dates:[date]}:{source:null,from:null,to:null,hours:[],dates:[]};
   }
 
   /* ---------- 에어코리아 자료 읽기 ---------- */
@@ -149,5 +153,5 @@
       return result;
     }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}
   }
-  return {AirError,fail,ITEMS,STATS,SOURCE,NOTICE,LIMITATION,HOUR,DAY,dayStart,isDate,today,labelTime,labelOf,measuringTime,stationList,nearest,hourRow,summarize,mobileMeans,round,compass,windSide,hourText,csvRows,request};
+  return {AirError,fail,ITEMS,STATS,SOURCE,NOTICE,LIMITATION,HOUR,DAY,dayStart,isDate,today,labelTime,labelOf,pointTimes,measuringTime,stationList,distanceKm,bearing,nearest,hourRow,summarize,mobileMeans,round,compass,windSide,hourText,csvRows,request};
 });
